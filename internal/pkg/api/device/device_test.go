@@ -18,6 +18,7 @@ package device
 
 import (
 	"errors"
+	"k8s.io/klog/v2"
 	"testing"
 
 	"gotest.tools/v3/assert"
@@ -127,6 +128,27 @@ func Test_DecodeNodeDevices_RejectsBadFields(t *testing.T) {
 	} {
 		if got, err := DecodeNodeDevices(anno); err == nil {
 			t.Errorf("%s: no error, got %+v", anno, got)
+		}
+	}
+}
+
+func TestGetVendorName(t *testing.T) {
+	for _, tt := range []struct {
+		names []string
+		want  string
+		logs  bool
+	}{
+		{[]string{"", "a.io/core"}, "a.io", false},
+		{[]string{"a.io/mem", "a.io/core"}, "a.io", false},
+		{[]string{"a.io/mem", "b.io/core"}, "a.io", true},
+		{[]string{"plain"}, "", false},
+	} {
+		before := klog.Stats.Error.Lines()
+		if got := GetVendorName(tt.names...); got != tt.want {
+			t.Errorf("%v: got %q, want %q", tt.names, got, tt.want)
+		}
+		if logs := klog.Stats.Error.Lines() > before; logs != tt.logs {
+			t.Errorf("%v: logged %v, want %v", tt.names, logs, tt.logs)
 		}
 	}
 }

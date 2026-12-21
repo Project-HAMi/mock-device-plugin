@@ -105,11 +105,20 @@ func GetResourceName(name string) string {
 	return name
 }
 
-func GetVendorName(name string) string {
-	if before, _, found := strings.Cut(name, "/"); found {
-		return before
+// GetVendorName returns the domain of the resource names. One device can only use one domain.
+func GetVendorName(names ...string) string {
+	vendor := ""
+	for _, name := range names {
+		domain, _, found := strings.Cut(name, "/")
+		switch {
+		case !found:
+		case vendor == "":
+			vendor = domain
+		case domain != vendor:
+			klog.Errorf("%s is registered under %s, all resource names of a device need the same domain", name, vendor)
+		}
 	}
-	return name
+	return vendor
 }
 
 func UnMarshalNodeDevices(str string) ([]*DeviceInfo, error) {
