@@ -9,8 +9,6 @@ spec:
       app.kubernetes.io/component: hami-mock-device-plugin
   template:
     metadata:
-      annotations:
-        scheduler.alpha.kubernetes.io/critical-pod: ""
       labels:
         app.kubernetes.io/component: hami-mock-device-plugin
     spec:
@@ -18,6 +16,10 @@ spec:
       tolerations:
       - key: CriticalAddonsOnly
         operator: Exists
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+      priorityClassName: system-node-critical
       containers:
       - image: projecthami/mock-device-plugin:latest 
         name: hami-mock-dp-cntr
@@ -31,11 +33,16 @@ spec:
           - -logtostderr=true
           - -v=5
           - --device-config-file=/device-config.yaml
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
         volumeMounts:
           - name: dp
             mountPath: /var/lib/kubelet/device-plugins
-          - name: sys
-            mountPath: /sys
           - name: device-config
             mountPath: /device-config.yaml
             subPath: device-config.yaml
@@ -43,9 +50,6 @@ spec:
         - name: dp
           hostPath:
             path: /var/lib/kubelet/device-plugins
-        - name: sys
-          hostPath:
-            path: /sys
         - name: device-config
           configMap:
             name: hami-scheduler-device
