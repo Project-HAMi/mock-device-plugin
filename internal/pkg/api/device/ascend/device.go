@@ -30,10 +30,9 @@ import (
 	"k8s.io/klog/v2"
 )
 
-// ascendCardCorePercentage is the per-physical-card core capacity reported for
-// the percentage-based huawei.com/<chip>-core resource. A whole card is 100:
-// HAMi caps a core request at 100 and, in hami-vnpu-core soft mode, treats a
-// card's total core as 100 regardless of the physical AI-core count.
+// ascendCardCorePercentage is the least a card counts for in the percentage-based
+// huawei.com/<chip>-core resource. A smaller devcore is the physical AI-core count,
+// a larger one is an oversell budget set with deviceCoreScaling, as in HAMi.
 const ascendCardCorePercentage = 100
 
 // vnpuNodeSelectorAnnotation is the node annotation the real ascend-device-plugin
@@ -157,12 +156,7 @@ func (dev *Devices) GetResource(n *corev1.Node) map[string]int {
 		}
 		resourceMap[resourceName] += int(val.Devmem)
 		if hasCore {
-			// huawei.com/<chip>-core is a percentage-based resource: a whole
-			// physical card is 100. HAMi caps a core request at 100 and, in
-			// hami-vnpu-core soft mode, treats the card's total core as 100
-			// (it ignores the physical AI-core count). So register 100 per
-			// physical card, independent of the annotation's devcore.
-			resourceMap[coreResourceName] += ascendCardCorePercentage
+			resourceMap[coreResourceName] += max(ascendCardCorePercentage, int(val.Devcore))
 		}
 	}
 	if dev.config.MemoryFactor > 1 {

@@ -261,3 +261,16 @@ func TestGetNodeDevices_RealAnnotation(t *testing.T) {
 		t.Errorf("dev[1].Index = %d, want 1", devs[1].Index)
 	}
 }
+
+func TestCoreFollowsOversellBudget(t *testing.T) {
+	for devcore, want := range map[int]int{20: 200, 100: 200, 150: 300} {
+		dev := InitDevices(VNPUs{HamiVnpuMode: "hami-core", Configs: []VNPUConfig{{
+			CommonWord: "Ascend910B4", ResourceName: "huawei.com/Ascend910B4",
+			ResourceMemoryName: "huawei.com/Ascend910B4-memory", ResourceCoreName: "huawei.com/Ascend910B4-core",
+		}}})[0]
+		node := newAscendNode("Ascend910B4", "huawei.com/Ascend910B4", cards(2, 32768, devcore), "8")
+		if got := dev.GetResource(node)["Ascend910B4-core"]; got != want {
+			t.Errorf("devcore %d: core = %d, want %d", devcore, got, want)
+		}
+	}
+}
