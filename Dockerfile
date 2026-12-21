@@ -1,12 +1,14 @@
-FROM golang:1.27.5-bookworm AS gobuild
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm AS gobuild
 # Go module proxy. Defaults to the public proxy; override for faster builds
 # behind a slow network, e.g.:
 #   docker build --build-arg GOPROXY=https://goproxy.cn,direct .
 ARG GOPROXY=https://proxy.golang.org,direct
 ENV GOPROXY=${GOPROXY}
 ARG VERSION=unknown
+ARG TARGETOS
+ARG TARGETARCH
 ADD . /device-plugin
-RUN cd /device-plugin && go build -ldflags "-X main.gitDescribe=${VERSION}" -o ./k8s-device-plugin cmd/k8s-device-plugin/main.go
+RUN cd /device-plugin && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags "-X main.gitDescribe=${VERSION}" -o ./k8s-device-plugin cmd/k8s-device-plugin/main.go
 
 FROM ubuntu:24.04
 WORKDIR /root/
