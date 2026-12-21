@@ -17,10 +17,14 @@ limitations under the License.
 package nvidia
 
 import (
+	"bytes"
+	"io"
+	"strings"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/klog/v2"
 )
 
 func TestGetResource_SkipsUnhealthyCards(t *testing.T) {
@@ -82,5 +86,22 @@ func TestGetResource_CountsAndFactor(t *testing.T) {
 		if got["gpumem"] != want[0] || got["gpucores"] != want[1] {
 			t.Errorf("count %s: got %v, want %v", count, got, want)
 		}
+	}
+}
+
+func TestGetResource_LogsWhyACardIsMissing(t *testing.T) {
+	var out bytes.Buffer
+	klog.LogToStderr(false)
+	klog.SetOutput(&out)
+	defer func() {
+		klog.SetOutput(io.Discard)
+		klog.LogToStderr(true)
+	}()
+	node := &corev1.Node{}
+	node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("1")}
+	InitNvidiaDevice(NvidiaConfig{ResourceCountName: "nvidia.com/gpu"}).GetResource(node)
+	klog.Flush()
+	if !strings.Contains(out.String(), "on this node: annos not found "+RegisterAnnos) {
+		t.Errorf("reason missing in %q", out.String())
 	}
 }

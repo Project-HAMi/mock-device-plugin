@@ -95,7 +95,7 @@ func (dev *NvidiaGPUDevices) GetResource(n *corev1.Node) map[string]int {
 	}
 	devs, err := dev.GetNodeDevices(n)
 	if err != nil {
-		klog.Infof("no device %s on this node", NvidiaGPUCommonWord)
+		klog.Infof("no device %s on this node: %v", NvidiaGPUCommonWord, err)
 		return resourceMap
 	}
 	for _, val := range devs {

@@ -126,8 +126,8 @@ func (dev *Devices) GetResource(n *corev1.Node) map[string]int {
 		return resourceMap
 	}
 	devInfos, err := dev.GetNodeDevices(n)
-	if err != nil || len(devInfos) == 0 {
-		klog.Infof("no device %s on this node", dev.config.CommonWord)
+	if err != nil {
+		klog.Infof("no device %s on this node: %v", dev.config.CommonWord, err)
 		return resourceMap
 	}
 	for _, val := range devInfos {
