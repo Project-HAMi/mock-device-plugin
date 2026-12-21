@@ -131,3 +131,27 @@ func TestDCUDevices_RegisterAnnotationFollowsPrefix(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveNames(t *testing.T) {
+	names := func(prefix, count, mem, cores string) HygonConfig {
+		return HygonConfig{ResourcePrefix: prefix, ResourceCountName: count, ResourceMemoryName: mem, ResourceCoreName: cores}
+	}
+	hcu := names("hcu", "hygon.com/hcunum", "hygon.com/hcumem", "hygon.com/hcucores")
+	dcu := names("dcu", "hygon.com/dcunum", "hygon.com/dcumem", "hygon.com/dcucores")
+	for _, tt := range []struct {
+		name         string
+		config, want HygonConfig
+	}{
+		{"nothing set", HygonConfig{}, hcu},
+		{"only the prefix", names(" dcu ", "", "", ""), dcu},
+		{"dcu prefix with the hcu chart defaults", names("dcu", hcu.ResourceCountName, hcu.ResourceMemoryName, hcu.ResourceCoreName), dcu},
+		{"own names", names("dcu", "a.b/n", "a.b/m", "a.b/c"), names("dcu", "a.b/n", "a.b/m", "a.b/c")},
+		{"old dcu config without cores", names("", "hygon.com/dcunum", "hygon.com/dcumem", ""), names("dcu", "hygon.com/dcunum", "hygon.com/dcumem", "")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := resolveNames(tt.config); got != tt.want {
+				t.Errorf("got %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
