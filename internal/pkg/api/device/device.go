@@ -23,6 +23,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/HAMi/mock-device-plugin/internal/pkg/mock"
@@ -93,22 +94,24 @@ const (
 
 var (
 	DevicesMap map[string]Devices
-	ch         = map[string]chan int{}
 )
 
 func GetDevices() map[string]Devices {
 	return DevicesMap
 }
 
+// RunManagers returns once every manager has stopped, which they do on SIGTERM.
 func RunManagers() error {
+	var wg sync.WaitGroup
 	for name, dev := range DevicesMap {
 		klog.Infof("%s run manager", name)
-		ch[name] = make(chan int)
-		go dev.RunManager()
+		wg.Add(1)
+		go func(dev Devices) {
+			defer wg.Done()
+			dev.RunManager()
+		}(dev)
 	}
-	for _, val := range ch {
-		<-val
-	}
+	wg.Wait()
 	return nil
 }
 
