@@ -25,7 +25,6 @@ import (
 // namespace, monitor available resources and instantate a new plugin for them.
 type MockLister struct {
 	ResUpdateChan chan dpm.PluginNameList
-	Heartbeat     chan bool
 	Namespace     string
 	counts        map[string]int
 	pluginsMap    map[string]*MockPlugin
@@ -36,7 +35,6 @@ type MockLister struct {
 func NewMockLister(namespace string) *MockLister {
 	return &MockLister{
 		ResUpdateChan: make(chan dpm.PluginNameList),
-		Heartbeat:     make(chan bool),
 		Namespace:     namespace,
 		counts:        make(map[string]int),
 		pluginsMap:    make(map[string]*MockPlugin),
@@ -50,21 +48,10 @@ func (l *MockLister) GetResourceNamespace() string {
 	return l.Namespace
 }
 
-// Discover notifies manager with a list of currently available resources in its namespace.
-// e.g. if "color.example.com/red" and "color.example.com/blue" are available in the system,
-// it would pass PluginNameList{"red", "blue"} to given channel. In case list of
-// resources is static, it would use the channel only once and then return. In case the list is
-// dynamic, it could block and pass a new list each times resources changed. If blocking is
-// used, it should check whether the channel is closed, i.e. Discover should stop.
+// Discover passes the resource names on to the manager.
 func (l *MockLister) Discover(pluginListCh chan dpm.PluginNameList) {
-	for {
-		select {
-		case newResourcesList := <-l.ResUpdateChan: // New resources found
-			pluginListCh <- newResourcesList
-		case <-pluginListCh: // Stop message received
-			// Stop resourceUpdateCh
-			return
-		}
+	for names := range l.ResUpdateChan {
+		pluginListCh <- names
 	}
 }
 

@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Kubernetes (k8s) device plugin to enable registration of AMD GPU to a container cluster
+// Device plugin that registers the HAMi memory and core resources as fake devices.
 package main
 
 import (

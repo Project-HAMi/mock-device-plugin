@@ -56,12 +56,6 @@ type MigTemplate struct {
 	Count  int32  `yaml:"count"`
 }
 
-type MigTemplateUsage struct {
-	Name   string `json:"name,omitempty"`
-	Memory int32  `json:"memory,omitempty"`
-	InUse  bool   `json:"inuse,omitempty"`
-}
-
 type Geometry []MigTemplate
 
 type Devices interface {
@@ -71,27 +65,14 @@ type Devices interface {
 	RunManager()
 }
 
-type ResourceNames struct {
-	ResourceCountName  string
-	ResourceMemoryName string
-	ResourceCoreName   string
-}
-
 const (
 	// OneContainerMultiDeviceSplitSymbol this is when one container use multi device, use : symbol to join device info.
 	OneContainerMultiDeviceSplitSymbol = ":"
-
-	// OnePodMultiContainerSplitSymbol this is when one pod having multi container and more than one container use device, use ; symbol to join device info.
-	OnePodMultiContainerSplitSymbol = ";"
 )
 
 var (
 	DevicesMap map[string]Devices
 )
-
-func GetDevices() map[string]Devices {
-	return DevicesMap
-}
 
 // RunManagers returns once every manager has stopped, which they do on SIGTERM.
 func RunManagers() error {
@@ -114,7 +95,9 @@ func RunManagers() error {
 func Register(l *mock.MockLister, dev Devices) {
 	nodeName := os.Getenv("NODE_NAME")
 	for {
-		node, err := client.GetClient().CoreV1().Nodes().Get(context.Background(), nodeName, v1.GetOptions{})
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		node, err := client.GetClient().CoreV1().Nodes().Get(ctx, nodeName, v1.GetOptions{})
+		cancel()
 		if err != nil {
 			klog.Error("Get node error", err.Error())
 		} else {
@@ -235,7 +218,6 @@ func EncodeNodeDevices(dlist []*DeviceInfo) string {
 		builder.WriteString(",")
 		builder.WriteString(val.Mode)
 		builder.WriteString(OneContainerMultiDeviceSplitSymbol)
-		//tmp += val.ID + "," + strconv.FormatInt(int64(val.Count), 10) + "," + strconv.Itoa(int(val.Devmem)) + "," + strconv.Itoa(int(val.Devcore)) + "," + val.Type + "," + strconv.Itoa(val.Numa) + "," + strconv.FormatBool(val.Health) + "," + strconv.Itoa(val.Index) + OneContainerMultiDeviceSplitSymbol
 	}
 	tmp := builder.String()
 	klog.V(5).Infof("Encoded node Devices: %s", tmp)
