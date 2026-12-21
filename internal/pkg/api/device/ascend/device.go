@@ -17,7 +17,6 @@ limitations under the License.
 package ascend
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 
@@ -152,7 +151,7 @@ func (dev *Devices) GetResource(n *corev1.Node) map[string]int {
 }
 
 func (dev *Devices) RunManager() {
-	lmock := mock.NewMockLister(device.GetVendorName(cmp.Or(dev.config.ResourceMemoryName, dev.config.ResourceCoreName)))
+	lmock := mock.NewMockLister(device.GetVendorName(dev.config.ResourceMemoryName, dev.config.ResourceCoreName))
 	go device.Register(lmock, dev)
 	mockmanager := dpm.NewManager(lmock)
 	klog.Infof("Running mocking dp: %s", dev.CommonWord())

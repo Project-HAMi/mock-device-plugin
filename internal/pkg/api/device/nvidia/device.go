@@ -17,8 +17,8 @@ limitations under the License.
 package nvidia
 
 import (
+	"cmp"
 	"errors"
-	"strings"
 
 	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device"
 	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/dpm"
@@ -137,12 +137,7 @@ func schedulable(d *device.DeviceInfo) bool {
 
 // vendor returns the domain of the configured resource names.
 func (dev *NvidiaGPUDevices) vendor() string {
-	for _, name := range []string{dev.config.ResourceMemoryName, dev.config.ResourceCoreName, dev.config.ResourceMemoryPercentageName} {
-		if strings.Contains(name, "/") {
-			return device.GetVendorName(name)
-		}
-	}
-	return Vendor
+	return cmp.Or(device.GetVendorName(dev.config.ResourceMemoryName, dev.config.ResourceCoreName, dev.config.ResourceMemoryPercentageName), Vendor)
 }
 
 func (dev *NvidiaGPUDevices) RunManager() {
