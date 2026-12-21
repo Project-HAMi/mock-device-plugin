@@ -33,9 +33,13 @@ helm template hami hami-charts/hami -n kube-system \
   -s templates/scheduler/device-configmap.yaml | kubectl apply -f -
 ```
 
+If you install HAMi with Helm later, delete this ConfigMap first.
+
 Then deploy the plugin:
 
 ```bash
+git clone https://github.com/Project-HAMi/mock-device-plugin
+cd mock-device-plugin
 make deploy
 ```
 
@@ -103,7 +107,8 @@ kubectl get node <node> -o jsonpath='{.status.allocatable}'
 ## If nothing shows up
 
 ```bash
-kubectl -n kube-system logs daemonset/hami-mock-device-plugin-daemonset
+kubectl -n kube-system get pods -l app.kubernetes.io/component=hami-mock-device-plugin \
+  --field-selector spec.nodeName=<node> -o name | xargs kubectl -n kube-system logs
 ```
 
 - `device ... is unhealthy on this node`: the count resource is missing or 0.
@@ -115,7 +120,15 @@ kubectl -n kube-system logs daemonset/hami-mock-device-plugin-daemonset
 make undeploy
 ```
 
-The resources stay on the node. The kubelet sets them to 0 after about 5 minutes, and then you can remove each one:
+Remove the annotation and the count, otherwise HAMi still sees the fake card. For the NVIDIA example:
+
+```bash
+kubectl annotate node <node> hami.io/node-nvidia-register-
+kubectl patch node <node> --subresource=status --type=json \
+  -p '[{"op":"remove","path":"/status/capacity/nvidia.com~1gpu"}]'
+```
+
+The memory and core resources stay on the node. The kubelet sets them to 0 after about 5 minutes, and then you can remove each one:
 
 ```bash
 kubectl patch node <node> --subresource=status --type=json \

@@ -58,7 +58,7 @@ tidy: ## Tidy go.mod / go.sum.
 .PHONY: lint
 lint: ## Run golangci-lint (if installed).
 ifeq ($(GOLANGCI_LINT),)
-	@echo "golangci-lint not found; install: https://golangci-lint.run/usage/install/ -- skipping."
+	@echo "golangci-lint not found; install: https://golangci-lint.run/docs/welcome/install/ -- skipping."
 else
 	golangci-lint run ./...
 endif
