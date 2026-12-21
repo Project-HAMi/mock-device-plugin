@@ -147,6 +147,9 @@ func (dev *Devices) GetResource(n *corev1.Node) map[string]int {
 		return resourceMap
 	}
 	for _, val := range devInfos {
+		if !val.Health {
+			continue
+		}
 		resourceMap[resourceName] += int(val.Devmem)
 		if hasCore {
 			// huawei.com/<chip>-core is a percentage-based resource: a whole

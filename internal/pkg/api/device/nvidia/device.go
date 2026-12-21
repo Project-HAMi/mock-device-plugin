@@ -180,6 +180,9 @@ func (dev *NvidiaGPUDevices) GetResource(n *corev1.Node) map[string]int {
 		return resourceMap
 	}
 	for _, val := range devs {
+		if !val.Health {
+			continue
+		}
 		resourceMap[memoryResourceName] += int(val.Devmem)
 		resourceMap[coreResourceName] += int(val.Devcore)
 		resourceMap[memoryPercentageName] += 100

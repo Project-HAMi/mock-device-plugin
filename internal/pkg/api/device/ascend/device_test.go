@@ -175,7 +175,7 @@ func TestGetResource(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "test-node",
 					Annotations: map[string]string{
-						"hami.io/node-register-Ascend310P": `[{"id":"id1","devmem":21527},{"id":"id2","devmem":21527}]`,
+						"hami.io/node-register-Ascend310P": `[{"id":"id1","devmem":21527,"health":true},{"id":"id2","devmem":21527,"health":true}]`,
 					},
 				},
 				Status: corev1.NodeStatus{

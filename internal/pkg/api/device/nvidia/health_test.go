@@ -1,0 +1,40 @@
+/*
+Copyright 2026 The HAMi Authors.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package nvidia
+
+import (
+	"testing"
+
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
+)
+
+func TestGetResource_SkipsUnhealthyCards(t *testing.T) {
+	dev := InitNvidiaDevice(NvidiaConfig{
+		ResourceCountName:            "nvidia.com/gpu",
+		ResourceMemoryName:           "nvidia.com/gpumem",
+		ResourceCoreName:             "nvidia.com/gpucores",
+		ResourceMemoryPercentageName: "nvidia.com/gpumem-percentage",
+	})
+	node := &corev1.Node{}
+	node.Annotations = map[string]string{RegisterAnnos: `[{"id":"A","devmem":1000,"devcore":100,"health":true},{"id":"B","devmem":1000,"devcore":100,"health":false}]`}
+	node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("10")}
+	got := dev.GetResource(node)
+	if got["gpumem"] != 1000 || got["gpucores"] != 100 || got["gpumem-percentage"] != 100 {
+		t.Errorf("got %v, want one card", got)
+	}
+}

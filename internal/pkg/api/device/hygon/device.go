@@ -125,6 +125,9 @@ func (dev *DCUDevices) GetResource(n *corev1.Node) map[string]int {
 		return resourceMap
 	}
 	for _, val := range devs {
+		if !val.Health {
+			continue
+		}
 		resourceMap[memoryResourceName] += int(val.Devmem)
 		if hasCore {
 			resourceMap[coreResourceName] += int(val.Devcore)
