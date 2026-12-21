@@ -23,6 +23,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -99,7 +100,7 @@ func (m *Manager) add(names PluginNameList) {
 }
 
 // sync registers every plugin again when the kubelet socket was replaced, and
-// starts the plugins that are not running.
+// starts the plugins that are not running or that the kubelet dropped.
 func (m *Manager) sync(ctx context.Context) {
 	socket, err := os.Stat(filepath.Join(m.dir, filepath.Base(pluginapi.KubeletSocket)))
 	if err != nil {
@@ -112,9 +113,10 @@ func (m *Manager) sync(ctx context.Context) {
 		m.kubelet = socket
 	}
 	for _, p := range m.plugins {
-		if p.server != nil {
+		if p.serving() {
 			continue
 		}
+		p.stop()
 		if err := p.start(ctx); err != nil {
 			klog.Errorf("Failed to register %s, will retry: %v", p.resource, err)
 			continue
@@ -135,6 +137,28 @@ type plugin struct {
 	dir      string
 	endpoint string
 	server   *grpc.Server
+	listener net.Listener
+	watch    *watch
+}
+
+// watch notes the end of ListAndWatch, after which the kubelet reports the resource as unhealthy.
+type watch struct {
+	pluginapi.DevicePluginServer
+	ended atomic.Bool
+}
+
+func (w *watch) ListAndWatch(e *pluginapi.Empty, s pluginapi.DevicePlugin_ListAndWatchServer) error {
+	defer w.ended.Store(true)
+	return w.DevicePluginServer.ListAndWatch(e, s)
+}
+
+// serving is false when the kubelet closed the stream or another instance removed the socket.
+func (p *plugin) serving() bool {
+	if p.server == nil || p.watch.ended.Load() {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(p.dir, p.endpoint))
+	return err == nil
 }
 
 func (p *plugin) start(ctx context.Context) error {
@@ -146,8 +170,8 @@ func (p *plugin) start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	p.server = grpc.NewServer()
-	pluginapi.RegisterDevicePluginServer(p.server, p.impl)
+	p.server, p.listener, p.watch = grpc.NewServer(), listener, &watch{DevicePluginServer: p.impl}
+	pluginapi.RegisterDevicePluginServer(p.server, p.watch)
 	go func(server *grpc.Server) {
 		if err := server.Serve(listener); err != nil {
 			klog.Errorf("Server for %s stopped: %v", p.resource, err)
@@ -182,10 +206,12 @@ func (p *plugin) register(ctx context.Context) error {
 	return err
 }
 
-// stop also removes the socket, because closing a unix listener unlinks it.
+// stop also removes the socket, because closing a unix listener unlinks it. The
+// listener is closed here too, the server does not own it until Serve has run.
 func (p *plugin) stop() {
 	if p.server != nil {
 		p.server.Stop()
+		_ = p.listener.Close()
 		p.server = nil
 	}
 }
