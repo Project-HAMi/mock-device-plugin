@@ -22,6 +22,9 @@ import (
 	"testing"
 
 	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device"
+
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 func TestInitDevicesFromConfig(t *testing.T) {
@@ -50,5 +53,39 @@ func TestInitDevicesFromConfig(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestConfigValuesReachTheDevices(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "device-config.yaml")
+	data := `
+nvidia: {resourceCountName: nvidia.com/gpu, resourceMemoryName: nvidia.com/gpumem, memoryFactor: 10}
+hygon: {resourcePrefix: dcu, memoryFactor: 10}
+vnpus:
+  configs:
+  - {commonWord: A, resourceName: huawei.com/A, resourceMemoryName: huawei.com/A-memory, memoryFactor: 10}
+`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	config, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	InitDevicesWithConfig(config)
+	defer func() { device.DevicesMap = nil }()
+	card := `[{"id":"a","devmem":1000,"health":true}]`
+	one := resource.MustParse("1")
+	node := &corev1.Node{}
+	node.Annotations = map[string]string{
+		"hami.io/node-nvidia-register": card,
+		"hami.io/node-register-A":      card,
+		"hami.io/node-dcu-register":    "a,2,1000,100,Z100L,0,true,0,hami-core:",
+	}
+	node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": one, "hygon.com/dcunum": one, "huawei.com/A": one}
+	for name, memory := range map[string]string{"NVIDIA": "gpumem", "DCU": "dcumem", "A": "A-memory"} {
+		if got := device.DevicesMap[name].GetResource(node)[memory]; got != 100 {
+			t.Errorf("%s %s = %d, want 100", name, memory, got)
+		}
 	}
 }
