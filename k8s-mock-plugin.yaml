@@ -28,6 +28,7 @@ spec:
                 fieldPath: spec.nodeName
         command:
           - ./k8s-device-plugin
+          - -logtostderr=true
           - -v=5
           - --device-config-file=/device-config.yaml
         volumeMounts:
