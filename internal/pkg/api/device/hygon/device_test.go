@@ -19,7 +19,7 @@ package hygon
 import (
 	"testing"
 
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"

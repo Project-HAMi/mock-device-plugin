@@ -1,4 +1,4 @@
-module github.com/HAMi/mock-device-plugin
+module github.com/Project-HAMi/mock-device-plugin
 
 go 1.27.5
 
