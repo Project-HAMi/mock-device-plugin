@@ -23,6 +23,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -93,7 +95,6 @@ func (m *Manager) add(names PluginNameList) {
 				impl:     m.lister.NewPlugin(name),
 				resource: m.lister.GetResourceNamespace() + "/" + name,
 				dir:      m.dir,
-				endpoint: m.lister.GetResourceNamespace() + "_" + name,
 			}
 		}
 	}
@@ -161,12 +162,11 @@ func (p *plugin) serving() bool {
 	return err == nil
 }
 
+// start listens on a new socket every time. The kubelet refuses a socket it
+// still knows from another instance, and since 1.37 it never recovers from that.
 func (p *plugin) start(ctx context.Context) error {
-	socket := filepath.Join(p.dir, p.endpoint)
-	if err := os.Remove(socket); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	listener, err := net.Listen("unix", socket)
+	p.endpoint = strings.ReplaceAll(p.resource, "/", "_") + "-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	listener, err := net.Listen("unix", filepath.Join(p.dir, p.endpoint))
 	if err != nil {
 		return err
 	}
