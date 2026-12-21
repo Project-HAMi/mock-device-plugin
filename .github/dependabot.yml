@@ -4,9 +4,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    allow:
+      - dependency-type: all # indirect modules are compiled in too
     groups:
-      kubernetes:
-        patterns: ["k8s.io/*"]
+      go:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /
     schedule:
