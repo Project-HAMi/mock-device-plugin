@@ -10,7 +10,7 @@ ARG TARGETARCH
 ADD . /device-plugin
 RUN cd /device-plugin && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags "-X main.gitDescribe=${VERSION}" -o ./k8s-device-plugin cmd/k8s-device-plugin/main.go
 
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 WORKDIR /root/
 COPY --from=gobuild /device-plugin/k8s-device-plugin .
 CMD ["./k8s-device-plugin", "-logtostderr=true", "-stderrthreshold=INFO", "-v=5", "--device-config-file=/device-config.yaml"]
