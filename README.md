@@ -43,6 +43,8 @@ cd mock-device-plugin
 make deploy
 ```
 
+The HAMi chart can also deploy this plugin with `mockDevicePlugin.enabled=true`. Use one of the two, Helm refuses to install over `make deploy`.
+
 ## Add fake cards
 
 Replace `<node>` with your node name. The resources show up after about 30 seconds.
