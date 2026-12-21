@@ -61,10 +61,9 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF#refs/tags/}"
-            echo "VERSION=${TAG_NAME#v}" >> $GITHUB_OUTPUT
-            echo "Extracted version: ${VERSION}"
+            echo "VERSION=${TAG_NAME#v}" >> "$GITHUB_OUTPUT"
           else
-            echo "VERSION=latest" >> $GITHUB_OUTPUT
+            echo "VERSION=latest" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build and optionally push
