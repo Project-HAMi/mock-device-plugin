@@ -114,7 +114,7 @@ helm install hami hami-charts/hami -n kube-system \
 ## Good to know
 
 - Each entry in the annotation is one card. `devmem` is in MB and is summed over all cards, and so is `devcore` for NVIDIA and Hygon.
-- Cards without `health: true` are not counted.
+- HAMi gives no pod to a card without `health: true`. Its memory and cores still count, because pods on it may still hold them.
 - The count resource only has to be above 0. It does not change memory or cores.
 - The kubelet accepts about 120000 units per resource. With more, for example 2 x 80 GB cards, the plugin logs an error and registers what fits. Raise `memoryFactor` in the ConfigMap to get the full amount, otherwise HAMi places pods the kubelet then rejects.
 - With `memoryFactor: 10` pods ask for memory in units of 10 MB.
