@@ -97,3 +97,37 @@ func TestDCUDevices_GetResource(t *testing.T) {
 		}
 	})
 }
+
+func TestDCUDevices_RegisterAnnotationFollowsPrefix(t *testing.T) {
+	tests := []struct {
+		name   string
+		config HygonConfig
+		anno   string
+	}{
+		{"current HAMi default", HygonConfig{ResourcePrefix: "hcu", ResourceCountName: "hygon.com/hcunum", ResourceMemoryName: "hygon.com/hcumem", ResourceCoreName: "hygon.com/hcucores"}, "hami.io/node-hcu-register"},
+		{"dcu prefix", HygonConfig{ResourcePrefix: "dcu", ResourceCountName: "hygon.com/dcunum", ResourceMemoryName: "hygon.com/dcumem", ResourceCoreName: "hygon.com/dcucores"}, "hami.io/node-dcu-register"},
+		{"custom names keep the prefix annotation", HygonConfig{ResourcePrefix: "hcu", ResourceCountName: "hygon.com/dcunum", ResourceMemoryName: "hygon.com/dcumem", ResourceCoreName: "hygon.com/dcucores"}, "hami.io/node-hcu-register"},
+		{"no prefix, dcu names", HygonConfig{ResourceCountName: "hygon.com/dcunum", ResourceMemoryName: "hygon.com/dcumem", ResourceCoreName: "hygon.com/dcucores"}, "hami.io/node-dcu-register"},
+		{"no prefix, hcu names", HygonConfig{ResourceCountName: "hygon.com/hcunum", ResourceMemoryName: "hygon.com/hcumem", ResourceCoreName: "hygon.com/hcucores"}, "hami.io/node-hcu-register"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			node := corev1.Node{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:        "test-node",
+					Annotations: map[string]string{tt.anno: "DCU-A,2,16384,100,Z100L,0,true,0,hami-core:"},
+				},
+				Status: corev1.NodeStatus{
+					Capacity: corev1.ResourceList{corev1.ResourceName(tt.config.ResourceCountName): resource.MustParse("2")},
+				},
+			}
+			got := InitDCUDevice(tt.config).GetResource(&node)
+			if mem := got[device.GetResourceName(tt.config.ResourceMemoryName)]; mem != 16384 {
+				t.Errorf("memory = %d, want 16384", mem)
+			}
+			if cores := got[device.GetResourceName(tt.config.ResourceCoreName)]; cores != 100 {
+				t.Errorf("cores = %d, want 100", cores)
+			}
+		})
+	}
+}

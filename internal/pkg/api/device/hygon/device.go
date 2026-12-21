@@ -18,6 +18,8 @@ package hygon
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device"
 	"github.com/HAMi/mock-device-plugin/internal/pkg/mock"
@@ -28,6 +30,7 @@ import (
 )
 
 type HygonConfig struct {
+	ResourcePrefix     string `yaml:"resourcePrefix"`
 	ResourceCountName  string `yaml:"resourceCountName"`
 	ResourceMemoryName string `yaml:"resourceMemoryName"`
 	ResourceCoreName   string `yaml:"resourceCoreName"`
@@ -42,10 +45,10 @@ var (
 	HygonResourceMemory string
 	HygonResourceCores  string
 	MemoryFactor        int32
+	RegisterAnnos       string
 )
 
 const (
-	RegisterAnnos      = "hami.io/node-dcu-register"
 	HygonDCUDevice     = "DCU"
 	HygonDCUCommonWord = "DCU"
 )
@@ -55,7 +58,20 @@ func InitDCUDevice(config HygonConfig) *DCUDevices {
 	HygonResourceMemory = config.ResourceMemoryName
 	HygonResourceCores = config.ResourceCoreName
 	MemoryFactor = config.MemoryFactor
+	RegisterAnnos = fmt.Sprintf("hami.io/node-%s-register", resourcePrefix(config))
 	return &DCUDevices{}
+}
+
+// resourcePrefix returns the prefix HAMi uses in the register annotation.
+// HAMi configs from before resourcePrefix existed use dcu names and the dcu annotation.
+func resourcePrefix(config HygonConfig) string {
+	if prefix := strings.TrimSpace(config.ResourcePrefix); prefix != "" {
+		return prefix
+	}
+	if strings.HasPrefix(config.ResourceCountName, "hygon.com/dcu") {
+		return "dcu"
+	}
+	return "hcu"
 }
 
 func (dev *DCUDevices) CommonWord() string {
