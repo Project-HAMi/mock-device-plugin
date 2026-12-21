@@ -22,6 +22,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"google.golang.org/protobuf/proto"
 	"k8s.io/klog/v2"
 	kubeletdevicepluginv1beta1 "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
@@ -35,6 +36,7 @@ var watchInterval = 10 * time.Second
 
 // Plugin is identical to DevicePluginServer interface of device plugin API.
 type MockPlugin struct {
+	kubeletdevicepluginv1beta1.UnimplementedDevicePluginServer
 	ManagedResource string
 	count           atomic.Int64
 }
@@ -70,7 +72,7 @@ func mockDevices(resource string, count int) []*kubeletdevicepluginv1beta1.Devic
 			ID:     fmt.Sprintf("mock-devices-id-%d", i),
 			Health: kubeletdevicepluginv1beta1.Healthy,
 		}
-		size += dev.Size() + 2 // field tag and length
+		size += proto.Size(dev) + 2 // field tag and length
 		if size > maxListSize {
 			klog.Errorf("%s: only %d of %d devices fit in one kubelet message, raise memoryFactor", resource, i, count)
 			break

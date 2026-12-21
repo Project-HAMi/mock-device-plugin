@@ -43,6 +43,7 @@ func (fakeLister) Discover(ch chan PluginNameList)               { ch <- PluginN
 func (fakeLister) NewPlugin(string) pluginapi.DevicePluginServer { return &fakePlugin{} }
 
 type fakeKubelet struct {
+	pluginapi.UnimplementedRegistrationServer
 	registered chan string
 }
 

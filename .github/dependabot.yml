@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      kubernetes:
+        patterns: ["k8s.io/*"]
   - package-ecosystem: docker
     directory: /
     schedule:
