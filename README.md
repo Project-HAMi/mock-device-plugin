@@ -1,177 +1,135 @@
 # Mock device plugin for HAMi
+
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2FProject-HAMi%2Fmock-device-plugin.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2FProject-HAMi%2Fmock-device-plugin?ref=badge_shield)
 
-## Introduction
+Test the [HAMi](https://github.com/Project-HAMi/HAMi) scheduler on machines without a GPU or NPU. You describe fake cards in a node annotation, and this plugin registers their memory and cores with the kubelet.
 
-This is a Kubernetes device plugin that registers **virtual** device resources (e.g. `gpu-memory`, `gpu-cores`) -- the resources HAMi tracks but the kubelet would normally ignore -- onto a node, **without requiring real hardware**. It lets you test the HAMi scheduler (scheduling policies, quotas, webhooks) on machines that have no GPU/NPU.
+It works for NVIDIA, Ascend and Hygon. It only fakes the numbers, so containers get no device.
 
-After deployment these resources show up under `node.status.allocatable` and `node.status.capacity`.
+## How it works
 
-## How it works (read this first)
-
-The mock plugin **does not detect hardware**. It does the following every ~30s:
-
-```text
-  node annotation: hami.io/node-<vendor>-register = [ {devmem, devcore, ...}, ... ]   (1)
-  node capacity:   <count resource> (e.g. nvidia.com/gpu) > 0                          (2)  <- health gate
-                              | mock reads
-                              v
-  registers into allocatable: <vendor>/...mem , <vendor>/...cores , ...
+```mermaid
+flowchart LR
+    you([You]) -->|fake cards| anno[Node annotation]
+    you -->|card count| cap[Node capacity]
+    cm[ConfigMap<br/>hami-scheduler-device] -->|resource names,<br/>read at startup| mock
+    anno -->|every 30s| mock[Mock device plugin<br/>DaemonSet]
+    cap -->|must be above 0| mock
+    mock -->|memory and cores| kubelet[Kubelet]
+    kubelet --> alloc[Node allocatable]
+    alloc --> sched[Scheduler]
+    anno --> sched
 ```
 
-On a **real** cluster, (1) and (2) are produced by the real device plugin. In a **mock-only** (no hardware) environment you provide them yourself:
+On a real cluster the vendor's device plugin writes the annotation and the count. Here you write both by hand.
 
-- **(1) the `node-<vendor>-register` annotation** describing the fake cards -- `kubectl annotate`.
-- **(2) the count extended resource** (e.g. `nvidia.com/gpu`) -- patched onto the node `status`.
+## Install
 
-> There is **no auto-labeller** in this repo, so (1) and (2) are manual today. Forgetting them is the usual cause of `device xxx is unhealthy` / `no allocation` -- see issues #14 / #16.
-
-## Prerequisites
-
-- Kubernetes >= v1.18
-- The `hami-scheduler-device` ConfigMap (the device config). If HAMi is installed it already exists; otherwise create it from [device-configmap.yaml](https://github.com/Project-HAMi/HAMi/blob/master/charts/hami/templates/scheduler/device-configmap.yaml).
-
-## Deployment
+You need kubectl 1.24 or newer and the `hami-scheduler-device` ConfigMap in `kube-system`. If HAMi is installed, the ConfigMap is already there. If not, create it from the chart:
 
 ```bash
-make deploy        # = kubectl apply -f k8s-mock-rbac.yaml && kubectl apply -f k8s-mock-plugin.yaml
-# or manually:
-kubectl apply -f k8s-mock-rbac.yaml
-kubectl apply -f k8s-mock-plugin.yaml
+helm repo add hami-charts https://project-hami.github.io/HAMi/
+helm template hami hami-charts/hami -n kube-system \
+  -s templates/scheduler/device-configmap.yaml | kubectl apply -f -
 ```
 
-## Understanding the values
-
-The mock **derives the registered resources from the annotation, not from the count resource.** This trips people up, so to be explicit:
-
-- **Number of fake cards = the number of entries in the annotation array** (not the count value).
-- Registered `...-memory` = **sum of `devmem`** over all entries.
-- Registered `...-cores` / `...-core` = **sum of `devcore`** over all entries.
-- The **count extended resource is only a health gate**: its value just needs to be `> 0`. It does **not** affect the registered memory/cores. By convention it is set to `cards x splits-per-card` (e.g. Ascend `2 x VDeviceCount(4) = 8`), but `1` would work equally well for the memory/cores to appear.
-
-Annotation entry fields:
-
-| field | meaning |
-| :-- | :-- |
-| `id` | unique device UUID (any string) |
-| `devmem` | per-card memory in MB -- **summed** into `...-memory` |
-| `devcore` | per-card cores. **NVIDIA/Hygon:** summed into `...-cores` (NVIDIA: percentage, 100 = a whole card). **Ascend:** ignored -- `huawei.com/<chip>-core` is percentage-based, registered as **100 per card**. |
-| `count` | per-card split count (informational for the mock) |
-| `type` | device model string |
-| `health` | must be `true` to be counted |
-| `index` | card index `0,1,2,...` (`0` may be omitted) |
-| `numa`, `mode` | optional |
-
-> **Worked example (Ascend, below):** the annotation has **2 entries**, each `devmem=32768`. So `...-memory = 2x32768 = 65536` and `...-core = 2x100 = 200` (Ascend `...-core` is **percentage-based**: a whole card is always **100**). The count resource `=8` is a separate health-gate value and is unrelated to these numbers.
-
-## Usage by vendor
-
-To mock one card you always need the **three pieces**: the vendor **config block** (in the `hami-scheduler-device` ConfigMap, gives the resource names), the **count extended resource** (passes the health gate), and the **node-register annotation** (describes the fake cards). Replace `<node>` below with your target node. Resource names follow the ConfigMap (HAMi defaults shown). See [Understanding the values](#understanding-the-values) for how the numbers are derived.
-
-### NVIDIA (e.g. A100-80GB)
-
-- config block: `nvidia:` | annotation: `hami.io/node-nvidia-register` (JSON) | count: `nvidia.com/gpu`
-- mock registers: `nvidia.com/gpumem`, `nvidia.com/gpucores`, `nvidia.com/gpumem-percentage`
+Then deploy the plugin:
 
 ```bash
-# (2) count resource: splitCount=10 -> one card advertises 10
+make deploy
+```
+
+## Add fake cards
+
+Replace `<node>` with your node name. The resources show up after about 30 seconds.
+
+### NVIDIA
+
+One A100 with 80 GB:
+
+```bash
 kubectl patch node <node> --subresource=status --type=json \
   -p '[{"op":"add","path":"/status/capacity/nvidia.com~1gpu","value":"10"}]'
-# (1) annotation: 1 x A100-80G (devmem=81920 MB, devcore=100)
 kubectl annotate node <node> \
-  'hami.io/node-nvidia-register=[{"id":"GPU-MOCK-0","count":10,"devmem":81920,"devcore":100,"type":"NVIDIA-A100-SXM4-80GB","health":true,"numa":0,"mode":"hami-core"}]'
-# verify (~30s later)
-kubectl get node <node> -o json | jq '.status.allocatable|with_entries(select(.key|test("nvidia.com")))'
-# expect: nvidia.com/gpu=10, nvidia.com/gpumem=81920, nvidia.com/gpucores=100, nvidia.com/gpumem-percentage=100
+  'hami.io/node-nvidia-register=[{"id":"GPU-MOCK-0","count":10,"devmem":81920,"devcore":100,"type":"NVIDIA-A100-SXM4-80GB","health":true,"mode":"hami-core"}]'
 ```
 
-### Ascend NPU (e.g. 910B4)
+Result: `nvidia.com/gpumem=81920`, `nvidia.com/gpucores=100`, `nvidia.com/gpumem-percentage=100`.
 
-- config block: `vnpus.configs` (entry for `910B4`) | annotation: `hami.io/node-register-Ascend910B4` (JSON) | count: `huawei.com/Ascend910B4`
-- mock registers: `huawei.com/Ascend910B4-memory`, and -- **only when the node runs in `hami-vnpu-core` soft mode** (see below) -- `huawei.com/Ascend910B4-core`
+### Ascend
+
+Two 910B4 cards:
 
 ```bash
-# (2) count resource: 2 cards x VDeviceCount(4) = 8
 kubectl patch node <node> --subresource=status --type=json \
   -p '[{"op":"add","path":"/status/capacity/huawei.com~1Ascend910B4","value":"8"}]'
-# (1) annotation: 2 x 910B4 (devmem=32768 MB, devcore=20), matching the real ascend-device-plugin report
-kubectl annotate node <node> \
+kubectl annotate node <node> hami-vnpu-core=true \
   'hami.io/node-register-Ascend910B4=[{"id":"MOCK-0","count":4,"devmem":32768,"devcore":20,"type":"Ascend910B4","health":true},{"id":"MOCK-1","index":1,"count":4,"devmem":32768,"devcore":20,"type":"Ascend910B4","health":true}]'
-# (1b) soft mode: mark the node as hami-vnpu-core so the -core resource is reported.
-# Either set vnpus.hamiVnpuMode: hami-core globally in the ConfigMap, or annotate this node
-# (the node annotation overrides the global setting, same precedence as the real plugin):
-kubectl annotate node <node> hami-vnpu-core=true
-# verify
-kubectl get node <node> -o json | jq '.status.allocatable|with_entries(select(.key|test("Ascend910B4")))'
-# expect: huawei.com/Ascend910B4-memory=65536, huawei.com/Ascend910B4-core=200  (2 cards x 100)
 ```
 
-The Ascend `-core` resource is **percentage-based**: each physical card contributes **100** (a whole card), independent of the annotation's `devcore`. HAMi caps a core request at 100 and, in `hami-vnpu-core` soft mode, treats a card's total core as 100.
+Result: `huawei.com/Ascend910B4-memory=65536`, `huawei.com/Ascend910B4-core=200`.
 
-**When is `-core` reported?** Only on a node that runs in `hami-vnpu-core` (soft-partition) mode, mirroring the real ascend-device-plugin and the HAMi scheduler. Mode is decided by: the node's `hami-vnpu-core` annotation if present, otherwise the global `vnpus.hamiVnpuMode` in the ConfigMap (`hami-core` turns it on). Older configs with `vnpus.hamiVnpuCore: true` still work when `hamiVnpuMode` is empty. On a hard/template node (`hami-vnpu-core` off) the HAMi scheduler filters out any pod that requests `-core` (`ModeNotFit`), so the mock does not register `-core` there. There is **no ascend-device-plugin** in a mock environment, so nothing writes the `hami-vnpu-core` node annotation automatically -- set it yourself (like the `node-register` annotation and the count resource).
+The `-core` resource needs soft mode and counts 100 per card. Turn it on per node with `hami-vnpu-core=true` as above, or for all nodes with `vnpus.hamiVnpuMode: hami-core` in the ConfigMap. The node annotation wins.
 
 ### Hygon
 
-- config block: `hygon:` | annotation: `hami.io/node-hcu-register` (**CSV**, not JSON) | count: `hygon.com/hcunum`
-- mock registers: `hygon.com/hcumem`, and -- when the config sets `resourceCoreName` -- `hygon.com/hcucores` (sum of per-card `devcore`)
-
-The names follow `hygon.resourcePrefix` (HAMi default `hcu`). With `resourcePrefix: dcu`, or a HAMi release without that key, use `dcu` instead of `hcu` in the annotation and the resource names.
+Two cards. This annotation is CSV: `id,count,devmem,devcore,type,numa,health,index,mode:`
 
 ```bash
-# (2) count resource: 2 cards
 kubectl patch node <node> --subresource=status --type=json \
   -p '[{"op":"add","path":"/status/capacity/hygon.com~1hcunum","value":"2"}]'
-# (1) annotation: CSV form is "id,count,devmem,devcore,type,numa,health,index,mode:" per card
 kubectl annotate node <node> \
   'hami.io/node-hcu-register=DCU-MOCK-0,2,16384,100,Z100L,0,true,0,hami-core:DCU-MOCK-1,2,16384,100,Z100L,1,true,1,hami-core:'
-# verify
-kubectl get node <node> -o json | jq '.status.allocatable|with_entries(select(.key|test("hygon.com")))'
-# expect: hygon.com/hcumem=32768, hygon.com/hcucores=200  (2 cards x devcore 100)
 ```
 
-## Ascend config compatibility (new vs legacy)
+Result: `hygon.com/hcumem=32768`, `hygon.com/hcucores=200`.
 
-The Ascend `vnpus` config has two layouts and the plugin accepts **both**:
+If your ConfigMap has `resourcePrefix: dcu`, or no `resourcePrefix` and `dcu` names, write `dcu` instead of `hcu`.
 
-```yaml
-# New (HAMi >= v2.9.0): nested object
-vnpus:
-  hamiVnpuMode: hami-core     # node runs in soft mode -> the -core resource is reported
-  configs:
-    - chipName: 910B4
-      resourceCoreName: huawei.com/Ascend910B4-core   # name of the -core resource
-      ...
-```
-```yaml
-# Legacy (older / downstream): a bare list
-vnpus:
-  - chipName: 910B4
-    ...
-```
-The new nested format is tried first; if that fails it falls back to the legacy flat list; if neither matches an error is returned. This lets clusters that have not upgraded their ConfigMap keep working.
-
-## ManagedResources
-
-| Devices    | Mocking Resources |
-| :---       | :----   |
-| Nvidia GPU | `nvidia.com/gpumem`, `nvidia.com/gpumem-percentage`, `nvidia.com/gpucores` |
-| Hygon      | `hygon.com/hcumem`, `hygon.com/hcucores` (when `resourceCoreName` is set) |
-| Ascend     | `huawei.com/Ascend{chip}-memory`, `huawei.com/Ascend{chip}-core` (when `resourceCoreName` is set **and** the node is in `hami-vnpu-core` mode) |
-
-**Note:** The mock registers one device per memory unit, and the kubelet accepts about 120000 of them per resource. Above that (e.g. 2 x 80 GB cards) the plugin logs an error and registers only what fits. Raise `memoryFactor` in the `hami-scheduler-device` ConfigMap (default 1) to register the full amount.
-
-## Build
+### Check the result
 
 ```bash
-make build         # build the binary into bin/
-make test          # run unit tests
-make docker-build  # build the image (override: IMG=myrepo/mock:tag)
-make help          # list all targets
+kubectl get node <node> -o jsonpath='{.status.allocatable}'
 ```
 
-## Maintainer
+## Good to know
 
-limengxuan@4paradigm.com
+- Each entry in the annotation is one card. `devmem` is in MB and is summed over all cards, and so is `devcore` for NVIDIA and Hygon.
+- Cards without `health: true` are not counted.
+- The count resource only has to be above 0. It does not change memory or cores.
+- The kubelet accepts about 120000 units per resource. With more, for example 2 x 80 GB cards, the plugin logs an error and registers what fits. Raise `memoryFactor` in the ConfigMap to get the full amount.
+- After a ConfigMap change, restart the plugin: `kubectl -n kube-system rollout restart daemonset hami-mock-device-plugin-daemonset`
+
+## If nothing shows up
+
+```bash
+kubectl -n kube-system logs daemonset/hami-mock-device-plugin-daemonset
+```
+
+- `device ... is unhealthy on this node`: the count resource is missing or 0.
+- `no device ... on this node`: the annotation is missing or could not be read. The lines above it say why.
+
+## Uninstall
+
+```bash
+make undeploy
+```
+
+The resources stay on the node. The kubelet sets them to 0 after about 5 minutes, and then you can remove each one:
+
+```bash
+kubectl patch node <node> --subresource=status --type=json \
+  -p '[{"op":"remove","path":"/status/capacity/nvidia.com~1gpumem"}]'
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
+
+## Maintainers
+
+See [OWNERS](OWNERS).
 
 ## License
+
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2FProject-HAMi%2Fmock-device-plugin.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2FProject-HAMi%2Fmock-device-plugin?ref=badge_large)
