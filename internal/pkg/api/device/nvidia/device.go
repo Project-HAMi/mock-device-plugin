@@ -203,8 +203,18 @@ func (dev *NvidiaGPUDevices) GetResource(n *corev1.Node) map[string]int {
 	return resourceMap
 }
 
+// vendor returns the domain of the configured resource names.
+func (dev *NvidiaGPUDevices) vendor() string {
+	for _, name := range []string{dev.config.ResourceMemoryName, dev.config.ResourceCoreName, dev.config.ResourceMemoryPercentageName} {
+		if strings.Contains(name, "/") {
+			return device.GetVendorName(name)
+		}
+	}
+	return Vendor
+}
+
 func (dev *NvidiaGPUDevices) RunManager() {
-	lmock := mock.NewMockLister(Vendor)
+	lmock := mock.NewMockLister(dev.vendor())
 	go device.Register(lmock, dev)
 	mockmanager := dpm.NewManager(lmock)
 	klog.Infof("Running mocking dp: %s", dev.CommonWord())

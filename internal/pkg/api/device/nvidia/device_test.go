@@ -200,3 +200,18 @@ func TestGetNodeDevices(t *testing.T) {
 		})
 	}
 }
+
+func TestVendorFollowsConfig(t *testing.T) {
+	for _, tt := range []struct {
+		config NvidiaConfig
+		want   string
+	}{
+		{NvidiaConfig{ResourceMemoryName: "example.com/gpumem"}, "example.com"},
+		{NvidiaConfig{ResourceCoreName: "example.com/gpucores"}, "example.com"},
+		{NvidiaConfig{}, "nvidia.com"},
+	} {
+		if got := InitNvidiaDevice(tt.config).vendor(); got != tt.want {
+			t.Errorf("vendor = %q, want %q", got, tt.want)
+		}
+	}
+}
