@@ -61,9 +61,26 @@ func TestGetResource_SkipsCardsHAMiIgnores(t *testing.T) {
 		{"id":"A","devmem":1,"health":true,"mode":"hami-core"},
 		{"id":"B","devmem":10,"health":true,"mode":"remote"},
 		{"id":"C","devmem":100,"health":true,"mode":"mps-v3"},
-		{"id":"D","devmem":1000,"health":true,"mode":"mps-v3","custominfo":{"mpsV3ComputeStrategy":"namespace-cap"}}]`}
+		{"id":"D","devmem":1000,"health":true,"mode":"mps-v3","custominfo":{"mpsV3ComputeStrategy":"namespace-cap"}},
+		{"id":"E","devmem":10000,"health":true,"mode":"mps-v3","custominfo":{"mpsV3ComputeStrategy":"server-timeslice"}}]`}
 	node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("4")}
-	if got := dev.GetResource(node)["gpumem"]; got != 1001 {
-		t.Errorf("gpumem = %d, want 1001", got)
+	if got := dev.GetResource(node)["gpumem"]; got != 11001 {
+		t.Errorf("gpumem = %d, want 11001", got)
+	}
+}
+
+func TestGetResource_CountsAndFactor(t *testing.T) {
+	dev := InitNvidiaDevice(NvidiaConfig{
+		ResourceCountName: "nvidia.com/gpu", ResourceMemoryName: "nvidia.com/gpumem",
+		ResourceCoreName: "nvidia.com/gpucores", MemoryFactor: 2,
+	})
+	node := &corev1.Node{}
+	node.Annotations = map[string]string{RegisterAnnos: `[{"id":"A","devmem":1000,"devcore":50,"health":true}]`}
+	for count, want := range map[string][2]int{"1": {500, 50}, "0": {0, 0}} {
+		node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse(count)}
+		got := dev.GetResource(node)
+		if got["gpumem"] != want[0] || got["gpucores"] != want[1] {
+			t.Errorf("count %s: got %v, want %v", count, got, want)
+		}
 	}
 }

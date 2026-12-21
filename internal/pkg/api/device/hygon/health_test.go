@@ -47,3 +47,16 @@ func TestGetResource_SkipsTheOtherFamily(t *testing.T) {
 		t.Errorf("hcumem = %d, want 101", got)
 	}
 }
+
+func TestGetResource_CountsAndFactor(t *testing.T) {
+	dev := InitDCUDevice(HygonConfig{MemoryFactor: 2})
+	node := &corev1.Node{}
+	node.Annotations = map[string]string{RegisterAnnos: "A,2,1000,50,Z100L,0,true,0,hami-core:"}
+	for count, want := range map[string][2]int{"1": {500, 50}, "0": {0, 0}} {
+		node.Status.Capacity = corev1.ResourceList{"hygon.com/hcunum": resource.MustParse(count)}
+		got := dev.GetResource(node)
+		if got["hcumem"] != want[0] || got["hcucores"] != want[1] {
+			t.Errorf("count %s: got %v, want %v", count, got, want)
+		}
+	}
+}

@@ -19,6 +19,7 @@ package dpm
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -63,6 +64,9 @@ type fakeKubelet struct {
 func (k fakeKubelet) Register(_ context.Context, r *pluginapi.RegisterRequest) (*pluginapi.Empty, error) {
 	if k.reject != nil && k.reject.Add(-1) >= 0 {
 		return nil, errors.New("refused")
+	}
+	if r.Version != pluginapi.Version || r.Endpoint != "example.com_mem" || r.Options == nil {
+		return nil, fmt.Errorf("the kubelet refuses %v", r)
 	}
 	k.registered <- r.ResourceName
 	return &pluginapi.Empty{}, nil
@@ -139,6 +143,10 @@ func startManager(t *testing.T, refuse int32) (string, fakeKubelet, <-chan struc
 	kubelet := fakeKubelet{registered: make(chan string, 10), reject: &atomic.Int32{}}
 	kubelet.reject.Store(refuse)
 	t.Cleanup(kubelet.serve(t, dir).Stop)
+	// left behind by a killed instance
+	if err := os.WriteFile(filepath.Join(dir, "example.com_mem"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	m := NewManager(fakeLister{})
 	m.dir = dir
 	done := make(chan struct{})
