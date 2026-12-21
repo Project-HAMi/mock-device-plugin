@@ -70,3 +70,13 @@ func TestSetResourceNameChanges(t *testing.T) {
 		t.Errorf("core = %d, memory = %d, want 0 and 20", core, mem)
 	}
 }
+
+func TestSetResourceSkipsEmptyName(t *testing.T) {
+	l := NewMockLister("huawei.com")
+	if got := set(t, l, map[string]int{"": 98304}); got != "" {
+		t.Errorf("announced %q for an empty name", got)
+	}
+	if len(l.announced) != 0 {
+		t.Errorf("announced = %v, want none", l.announced)
+	}
+}

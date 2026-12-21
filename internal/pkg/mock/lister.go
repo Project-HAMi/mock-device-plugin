@@ -85,6 +85,7 @@ func (l *MockLister) NewPlugin(resourceLastName string) dpm.PluginInterface {
 // Announced names stay in the list, because dpm stops every plugin missing from it.
 // A resource that is no longer reported drops to 0.
 func (l *MockLister) SetResource(resourceMap map[string]int) {
+	delete(resourceMap, "") // resource without a configured name
 	if len(resourceMap) == 0 {
 		return
 	}
