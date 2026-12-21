@@ -117,7 +117,7 @@ helm install hami hami-charts/hami -n kube-system \
 - HAMi gives no pod to a card without `health: true`. Its memory and cores still count, because pods on it may still hold them.
 - The count resource only has to be above 0. It does not change memory or cores.
 - The kubelet accepts about 120000 units per resource. With more, for example 2 x 80 GB cards, the plugin logs an error and registers what fits. Raise `memoryFactor` in the ConfigMap to get the full amount, otherwise HAMi places pods the kubelet then rejects.
-- With `memoryFactor: 10` pods ask for memory in units of 10 MB.
+- With `memoryFactor: 10` pods ask for memory in units of 10 MB. Ascend pods then have to set the memory themselves, for example 3276 for a 32 GB card, and cannot use `huawei.com/vnpu-mode: template`. HAMi multiplies its own default by the factor too, so they would stay Pending.
 - On Kubernetes 1.36 and newer the kubelet can hang for minutes when a big resource comes back while pods use it. `memoryFactor: 10` avoids that.
 - After a ConfigMap change, restart the plugin and HAMi: `kubectl -n kube-system rollout restart daemonset/hami-mock-device-plugin-daemonset deployment/hami-scheduler`
 
