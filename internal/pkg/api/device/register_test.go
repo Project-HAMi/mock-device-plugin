@@ -72,13 +72,22 @@ func TestRegisterReadsItsNode(t *testing.T) {
 		klog.LogToStderr(true)
 	}()
 	t.Setenv("NODE_NAME", "node-b") // the API server answers 404
-	go Register(lister, namedDevice{})
+	asked := make(chan struct{}, 1)
+	go Register(lister, spyDevice{asked: asked})
 	for deadline := time.After(10 * time.Second); ; {
 		select {
 		case line := <-out.lines:
-			if strings.Contains(line, "Get node error: ") {
-				return
+			if !strings.Contains(line, "Get node error: ") {
+				continue
 			}
+			select {
+			case <-asked:
+				t.Error("resources were computed without a node")
+			case <-time.After(500 * time.Millisecond):
+			}
+			return
+		case <-asked:
+			t.Fatal("resources were computed without a node")
 		case <-deadline:
 			t.Fatal("API error not logged")
 		}
@@ -93,4 +102,14 @@ func (l *logs) Write(p []byte) (int, error) {
 	default:
 	}
 	return len(p), nil
+}
+
+type spyDevice struct {
+	stoppedDevice
+	asked chan struct{}
+}
+
+func (d spyDevice) GetResource(*corev1.Node) map[string]int {
+	d.asked <- struct{}{}
+	return nil
 }
