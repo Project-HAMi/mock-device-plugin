@@ -23,19 +23,27 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-type stoppedDevice struct{}
+type stoppedDevice struct{ release chan struct{} }
 
 func (stoppedDevice) CommonWord() string                                 { return "stopped" }
 func (stoppedDevice) GetNodeDevices(*corev1.Node) ([]*DeviceInfo, error) { return nil, nil }
 func (stoppedDevice) GetResource(*corev1.Node) map[string]int            { return nil }
-func (stoppedDevice) RunManager()                                        {}
+func (d stoppedDevice) RunManager()                                      { <-d.release }
 
 func TestRunManagersReturnsWhenManagersStop(t *testing.T) {
 	t.Setenv("NODE_NAME", "node")
-	DevicesMap = map[string]Devices{"a": stoppedDevice{}, "b": stoppedDevice{}}
+	a, b := make(chan struct{}), make(chan struct{})
+	DevicesMap = map[string]Devices{"a": stoppedDevice{a}, "b": stoppedDevice{b}}
 	defer func() { DevicesMap = nil }()
 	done := make(chan error, 1)
 	go func() { done <- RunManagers() }()
+	close(a)
+	select {
+	case err := <-done:
+		t.Fatalf("RunManagers returned %v while a manager was running", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(b)
 	select {
 	case err := <-done:
 		if err != nil {

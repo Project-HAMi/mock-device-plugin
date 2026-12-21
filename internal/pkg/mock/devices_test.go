@@ -64,13 +64,19 @@ func TestListAndWatchSendsOnlyChanges(t *testing.T) {
 		<-done
 		watchInterval = old
 	}()
-	time.Sleep(100 * time.Millisecond)
-	if got := len(stream.sent); got != 1 {
-		t.Fatalf("sent %d lists for an unchanged count, want 1", got)
+	wantOne := func(when string) {
+		t.Helper()
+		select {
+		case <-stream.sent:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("no list %s", when)
+		}
+		time.Sleep(100 * time.Millisecond)
+		if got := len(stream.sent); got != 0 {
+			t.Fatalf("%d extra lists %s", got, when)
+		}
 	}
+	wantOne("at the start")
 	p.SetCount(5)
-	time.Sleep(100 * time.Millisecond)
-	if got := len(stream.sent); got != 2 {
-		t.Errorf("sent %d lists after one change, want 2", got)
-	}
+	wantOne("after a change")
 }
