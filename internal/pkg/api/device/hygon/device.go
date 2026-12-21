@@ -46,6 +46,7 @@ var (
 	HygonResourceCores  string
 	MemoryFactor        int32
 	RegisterAnnos       string
+	prefix              string
 )
 
 const (
@@ -59,6 +60,7 @@ func InitDCUDevice(config HygonConfig) *DCUDevices {
 	HygonResourceMemory = config.ResourceMemoryName
 	HygonResourceCores = config.ResourceCoreName
 	MemoryFactor = config.MemoryFactor
+	prefix = config.ResourcePrefix
 	RegisterAnnos = fmt.Sprintf("hami.io/node-%s-register", config.ResourcePrefix)
 	return &DCUDevices{}
 }
@@ -89,6 +91,12 @@ func resolveName(configured, prefix, suffix string) string {
 		return "hygon.com/" + prefix + suffix
 	}
 	return name
+}
+
+// matchesPrefix is false for a card of the other family, which HAMi does not schedule.
+func matchesPrefix(model string) bool {
+	model = strings.ToLower(model)
+	return strings.Contains(model, prefix) || !strings.Contains(model, "hcu") && !strings.Contains(model, "dcu")
 }
 
 func (dev *DCUDevices) CommonWord() string {
@@ -142,7 +150,7 @@ func (dev *DCUDevices) GetResource(n *corev1.Node) map[string]int {
 		return resourceMap
 	}
 	for _, val := range devs {
-		if !val.Health {
+		if !val.Health || !matchesPrefix(val.Type) {
 			continue
 		}
 		resourceMap[memoryResourceName] += int(val.Devmem)

@@ -37,3 +37,13 @@ func TestGetResource_SkipsUnhealthyCards(t *testing.T) {
 		t.Errorf("got %v, want one card", got)
 	}
 }
+
+func TestGetResource_SkipsTheOtherFamily(t *testing.T) {
+	dev := InitDCUDevice(HygonConfig{ResourcePrefix: "hcu"})
+	node := &corev1.Node{}
+	node.Annotations = map[string]string{RegisterAnnos: "A,2,1,100,Z100L,0,true,0,hami-core:B,2,10,100,DCU-K100_AI,0,true,1,hami-core:C,2,100,100,HCU-K100_AI,0,true,2,hami-core:"}
+	node.Status.Capacity = corev1.ResourceList{"hygon.com/hcunum": resource.MustParse("4")}
+	if got := dev.GetResource(node)["hcumem"]; got != 101 {
+		t.Errorf("hcumem = %d, want 101", got)
+	}
+}
