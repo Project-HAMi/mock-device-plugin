@@ -47,7 +47,9 @@ func main() {
 	flag.Parse()
 	syncKlogFlags(flag.CommandLine)
 	config.InitDevices()
-	device.RunManagers()
+	if err := device.RunManagers(); err != nil {
+		klog.Fatalf("Failed to run device managers: %v", err)
+	}
 }
 
 // syncKlogFlags hands the parsed flags to klog. glog, used by the device plugin

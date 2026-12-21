@@ -17,6 +17,7 @@ limitations under the License.
 package client
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -55,7 +56,7 @@ func NewClient() (kubernetes.Interface, error) {
 		klog.Infof("BuildConfigFromFlags failed for file %s: %v using inClusterConfig", kubeConfig, err)
 		config, err = rest.InClusterConfig()
 		if err != nil {
-			klog.Errorf("InClusterConfig Failed for err:%s", err.Error())
+			return nil, fmt.Errorf("no kubeconfig and no in-cluster config: %w", err)
 		}
 	}
 	KubeClient, err := kubernetes.NewForConfig(config)
