@@ -113,3 +113,20 @@ func Test_UnMarshalNodeDevices_Malformed(t *testing.T) {
 		assert.ErrorContains(t, err, "negative")
 	}
 }
+
+func Test_DecodeNodeDevices_RejectsBadFields(t *testing.T) {
+	for _, anno := range []string{
+		"a,10,81920MB,100,P4,0,true,0,hami-core:",
+		"a,10,99999999999,100,P4,0,true,0,hami-core:",
+		"a,10,-1,100,P4,0,true,0,hami-core:",
+		"a,ten,7680,100,P4,0,true,0,hami-core:",
+		"a,10,7680,100,P4,x,true,0,hami-core:",
+		"a,10,7680,100,P4,0,maybe,0,hami-core:",
+		"a,10,7680,100,P4,0,true,x,hami-core:",
+		"a,10,7680,100,P4,0,true,0,hami-core:b",
+	} {
+		if got, err := DecodeNodeDevices(anno); err == nil {
+			t.Errorf("%s: no error, got %+v", anno, got)
+		}
+	}
+}

@@ -30,7 +30,6 @@ import (
 	"github.com/HAMi/mock-device-plugin/internal/pkg/mock"
 	"github.com/HAMi/mock-device-plugin/internal/pkg/util/client"
 
-	"github.com/ccoveille/go-safecast/v2"
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/klog/v2"
@@ -169,48 +168,52 @@ func DecodeNodeDevices(str string) ([]*DeviceInfo, error) {
 	tmp := strings.Split(str, OneContainerMultiDeviceSplitSymbol)
 	var retval []*DeviceInfo
 	for _, val := range tmp {
-		if strings.Contains(val, ",") {
-			items := strings.Split(val, ",")
-			if len(items) == 7 || len(items) == 9 {
-				count, _ := strconv.ParseInt(items[1], 10, 32)
-				devmem, _ := strconv.ParseInt(items[2], 10, 32)
-				devcore, _ := strconv.ParseInt(items[3], 10, 32)
-				health, _ := strconv.ParseBool(items[6])
-				numa, _ := strconv.Atoi(items[5])
-				mode := "hami-core"
-				index := 0
-				if len(items) == 9 {
-					index, _ = strconv.Atoi(items[7])
-					mode = items[8]
-				}
-				count32, err := safecast.Convert[int32](count)
-				if err != nil {
-					return []*DeviceInfo{}, errors.New("node annotations not decode successfully")
-				}
-				devmem32, err := safecast.Convert[int32](devmem)
-				if err != nil {
-					return []*DeviceInfo{}, errors.New("node annotations not decode successfully")
-				}
-				devcore32, err := safecast.Convert[int32](devcore)
-				if err != nil {
-					return []*DeviceInfo{}, errors.New("node annotations not decode successfully")
-				}
-				i := DeviceInfo{
-					ID:      items[0],
-					Count:   count32,
-					Devmem:  devmem32,
-					Devcore: devcore32,
-					Type:    items[4],
-					Numa:    numa,
-					Health:  health,
-					Mode:    mode,
-					Index:   uint(index),
-				}
-				retval = append(retval, &i)
-			} else {
-				return []*DeviceInfo{}, errors.New("node annotations not decode successfully")
-			}
+		if val == "" {
+			continue
 		}
+		items := strings.Split(val, ",")
+		if len(items) != 7 && len(items) != 9 {
+			return []*DeviceInfo{}, errors.New("node annotations not decode successfully")
+		}
+		var nums [3]int32 // count, devmem, devcore
+		for i := range nums {
+			num, err := strconv.ParseInt(items[i+1], 10, 32)
+			if err != nil {
+				return []*DeviceInfo{}, fmt.Errorf("device %q: %w", items[0], err)
+			}
+			if num < 0 {
+				return []*DeviceInfo{}, fmt.Errorf("device %q: negative value %d", items[0], num)
+			}
+			nums[i] = int32(num)
+		}
+		numa, err := strconv.Atoi(items[5])
+		if err != nil {
+			return []*DeviceInfo{}, fmt.Errorf("device %q: %w", items[0], err)
+		}
+		health, err := strconv.ParseBool(items[6])
+		if err != nil {
+			return []*DeviceInfo{}, fmt.Errorf("device %q: %w", items[0], err)
+		}
+		mode := "hami-core"
+		var index uint64
+		if len(items) == 9 {
+			index, err = strconv.ParseUint(items[7], 10, 32)
+			if err != nil {
+				return []*DeviceInfo{}, fmt.Errorf("device %q: %w", items[0], err)
+			}
+			mode = items[8]
+		}
+		retval = append(retval, &DeviceInfo{
+			ID:      items[0],
+			Count:   nums[0],
+			Devmem:  nums[1],
+			Devcore: nums[2],
+			Type:    items[4],
+			Numa:    numa,
+			Health:  health,
+			Mode:    mode,
+			Index:   uint(index),
+		})
 	}
 	return retval, nil
 }
