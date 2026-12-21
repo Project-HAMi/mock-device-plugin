@@ -54,7 +54,7 @@ func LoadConfig(path string) (*Config, error) {
 	return &yamlData, nil
 }
 
-func InitDevicesWithConfig(config *Config) error {
+func InitDevicesWithConfig(config *Config) {
 	device.DevicesMap = make(map[string]device.Devices)
 	for _, dev := range ascend.InitDevices(config.VNPUs) {
 		commonWord := dev.CommonWord()
@@ -62,14 +62,9 @@ func InitDevicesWithConfig(config *Config) error {
 		klog.Infof("Ascend device %s initialized", commonWord)
 	}
 	hygonDevice := hygon.InitDCUDevice(config.HygonConfig)
-	if hygonDevice != nil {
-		device.DevicesMap[hygonDevice.CommonWord()] = hygonDevice
-	}
+	device.DevicesMap[hygonDevice.CommonWord()] = hygonDevice
 	nvidiaDevice := nvidia.InitNvidiaDevice(config.NvidiaConfig)
-	if nvidiaDevice != nil {
-		device.DevicesMap[nvidiaDevice.CommonWord()] = nvidiaDevice
-	}
-	return nil
+	device.DevicesMap[nvidiaDevice.CommonWord()] = nvidiaDevice
 }
 
 func InitDevices() {
@@ -83,10 +78,7 @@ func InitDevices() {
 		klog.Fatalf("Failed to load device config file %s: %v", configFile, err)
 	}
 	klog.Infof("Loaded config: %v", config)
-	err = InitDevicesWithConfig(config)
-	if err != nil {
-		klog.Fatalf("Failed to initialize devices: %v", err)
-	}
+	InitDevicesWithConfig(config)
 }
 
 func GlobalFlagSet() {

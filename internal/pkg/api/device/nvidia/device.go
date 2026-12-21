@@ -76,15 +76,13 @@ type NodeDefaultConfig struct {
 }
 
 type NvidiaGPUDevices struct {
-	config         NvidiaConfig
-	ReportedGPUNum int64
+	config NvidiaConfig
 }
 
 func InitNvidiaDevice(nvconfig NvidiaConfig) *NvidiaGPUDevices {
 	klog.InfoS("initializing nvidia device", "resourceName", nvconfig.ResourceCountName, "resourceMem", nvconfig.ResourceMemoryName, "DefaultGPUNum", nvconfig.DefaultGPUNum)
 	return &NvidiaGPUDevices{
-		config:         nvconfig,
-		ReportedGPUNum: 0,
+		config: nvconfig,
 	}
 }
 
