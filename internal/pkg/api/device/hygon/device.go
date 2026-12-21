@@ -54,24 +54,41 @@ const (
 )
 
 func InitDCUDevice(config HygonConfig) *DCUDevices {
+	config = resolveNames(config)
 	HygonResourceCount = config.ResourceCountName
 	HygonResourceMemory = config.ResourceMemoryName
 	HygonResourceCores = config.ResourceCoreName
 	MemoryFactor = config.MemoryFactor
-	RegisterAnnos = fmt.Sprintf("hami.io/node-%s-register", resourcePrefix(config))
+	RegisterAnnos = fmt.Sprintf("hami.io/node-%s-register", config.ResourcePrefix)
 	return &DCUDevices{}
 }
 
-// resourcePrefix returns the prefix HAMi uses in the register annotation.
-// HAMi configs from before resourcePrefix existed use dcu names and the dcu annotation.
-func resourcePrefix(config HygonConfig) string {
-	if prefix := strings.TrimSpace(config.ResourcePrefix); prefix != "" {
-		return prefix
+// resolveNames fills in the prefix and the resource names like HygonConfig.Apply in HAMi.
+// HAMi configs from before resourcePrefix existed use dcu names and the dcu annotation,
+// their names are taken as they are.
+func resolveNames(config HygonConfig) HygonConfig {
+	config.ResourcePrefix = strings.TrimSpace(config.ResourcePrefix)
+	if config.ResourcePrefix == "" {
+		if strings.HasPrefix(config.ResourceCountName, "hygon.com/dcu") {
+			config.ResourcePrefix = "dcu"
+			return config
+		}
+		config.ResourcePrefix = "hcu"
 	}
-	if strings.HasPrefix(config.ResourceCountName, "hygon.com/dcu") {
-		return "dcu"
+	config.ResourceCountName = resolveName(config.ResourceCountName, config.ResourcePrefix, "num")
+	config.ResourceMemoryName = resolveName(config.ResourceMemoryName, config.ResourcePrefix, "mem")
+	config.ResourceCoreName = resolveName(config.ResourceCoreName, config.ResourcePrefix, "cores")
+	return config
+}
+
+// resolveName derives an empty name from the prefix. HAMi also replaces the old
+// hcu chart default when the prefix is another one.
+func resolveName(configured, prefix, suffix string) string {
+	name := strings.TrimSpace(configured)
+	if name == "" || name == "hygon.com/hcu"+suffix {
+		return "hygon.com/" + prefix + suffix
 	}
-	return "hcu"
+	return name
 }
 
 func (dev *DCUDevices) CommonWord() string {
