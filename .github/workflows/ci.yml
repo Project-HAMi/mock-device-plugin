@@ -99,3 +99,11 @@ jobs:
           push: ${{ env.PUBLISH }}
           tags: projecthami/mock-device-plugin:${{ steps.tag.outputs.version }}
           build-args: VERSION=${{ steps.tag.outputs.version }}-${{ github.sha }}
+          sbom: ${{ env.PUBLISH }}
+          labels: |
+            org.opencontainers.image.title=mock-device-plugin
+            org.opencontainers.image.description=Registers HAMi memory and core resources as fake devices
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.tag.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
