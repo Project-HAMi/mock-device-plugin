@@ -90,6 +90,10 @@ func (m *Manager) run(ctx context.Context) {
 
 func (m *Manager) add(names PluginNameList) {
 	for _, name := range names {
+		if strings.Contains(name, "/") { // would leave the plugin directory
+			klog.Errorf("Resource name %q is not valid", name)
+			continue
+		}
 		if m.plugins[name] == nil {
 			m.plugins[name] = &plugin{
 				impl:     m.lister.NewPlugin(name),
