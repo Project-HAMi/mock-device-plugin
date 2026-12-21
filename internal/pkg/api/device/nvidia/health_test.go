@@ -99,12 +99,21 @@ func TestGetResource_LogsWhyACardIsMissing(t *testing.T) {
 		klog.SetOutput(io.Discard)
 		klog.LogToStderr(true)
 	}()
-	node := &corev1.Node{}
-	node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("1")}
-	InitNvidiaDevice(NvidiaConfig{ResourceCountName: "nvidia.com/gpu"}).GetResource(node)
-	klog.Flush()
-	if !strings.Contains(out.String(), "on this node: annos not found "+RegisterAnnos) {
-		t.Errorf("reason missing in %q", out.String())
+	for _, c := range []struct{ anno, want string }{
+		{"", "annos not found " + RegisterAnnos},
+		{`[{"id":"A","devmem":"81920"}]`, "not JSON: json: cannot unmarshal string"},
+	} {
+		out.Reset()
+		node := &corev1.Node{}
+		if c.anno != "" {
+			node.Annotations = map[string]string{RegisterAnnos: c.anno}
+		}
+		node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("1")}
+		InitNvidiaDevice(NvidiaConfig{ResourceCountName: "nvidia.com/gpu"}).GetResource(node)
+		klog.Flush()
+		if !strings.Contains(out.String(), "on this node: "+c.want) {
+			t.Errorf("%q missing in %q", c.want, out.String())
+		}
 	}
 }
 
