@@ -102,6 +102,9 @@ func GetDevices() map[string]Devices {
 
 // RunManagers returns once every manager has stopped, which they do on SIGTERM.
 func RunManagers() error {
+	if os.Getenv("NODE_NAME") == "" {
+		return errors.New("NODE_NAME is not set")
+	}
 	var wg sync.WaitGroup
 	for name, dev := range DevicesMap {
 		klog.Infof("%s run manager", name)

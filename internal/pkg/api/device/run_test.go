@@ -45,3 +45,10 @@ func TestRunManagersReturnsWhenManagersStop(t *testing.T) {
 		t.Fatal("RunManagers did not return")
 	}
 }
+
+func TestRunManagersNeedsNodeName(t *testing.T) {
+	t.Setenv("NODE_NAME", "")
+	if err := RunManagers(); err == nil {
+		t.Error("no error without NODE_NAME")
+	}
+}
