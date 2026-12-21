@@ -92,7 +92,7 @@ func TestGetResource_Core(t *testing.T) {
 			anno:        cards(2, 32768, 20),
 			capacity:    "8",
 			wantMem:     65536,
-			wantCore:    200, // 2 cards * 100 (percentage-based, devcore ignored)
+			wantCore:    200, // 2 cards * 100 (devcore only counts above 100)
 			wantCoreKey: true,
 		},
 		{
@@ -110,7 +110,7 @@ func TestGetResource_Core(t *testing.T) {
 			anno:        cards(2, 21527, 0),
 			capacity:    "8",
 			wantMem:     43054,
-			wantCore:    200, // 2 cards * 100, independent of devcore
+			wantCore:    200, // 2 cards * 100, devcore only counts above 100
 			wantCoreKey: true,
 		},
 		{
@@ -141,12 +141,12 @@ func TestGetResource_Core(t *testing.T) {
 			wantCoreKey: true, // key present but zero
 		},
 		{
-			name:        "7 varying devcore in annotation is ignored for core",
+			name:        "7 devcore up to 100 does not change core",
 			dev:         newDev(coreFull, 0, true),
 			anno:        `[{"id":"A","devmem":32768,"devcore":20,"type":"Ascend910B4","health":true},{"id":"B","index":1,"devmem":32768,"devcore":0,"type":"Ascend910B4","health":true}]`,
 			capacity:    "8",
 			wantMem:     65536,
-			wantCore:    200, // 2 cards * 100 regardless of per-card devcore
+			wantCore:    200, // 2 cards * 100
 			wantCoreKey: true,
 		},
 		{
