@@ -110,21 +110,23 @@ The Ascend `-core` resource is **percentage-based**: each physical card contribu
 
 **When is `-core` reported?** Only on a node that runs in `hami-vnpu-core` (soft-partition) mode, mirroring the real ascend-device-plugin and the HAMi scheduler. Mode is decided by: the node's `hami-vnpu-core` annotation if present, otherwise the global `vnpus.hamiVnpuCore` in the ConfigMap (`true`/`false`, default `false`). On a hard/template node (`hami-vnpu-core` off) the HAMi scheduler filters out any pod that requests `-core` (`ModeNotFit`), so the mock does not register `-core` there. There is **no ascend-device-plugin** in a mock environment, so nothing writes the `hami-vnpu-core` node annotation automatically -- set it yourself (like the `node-register` annotation and the count resource).
 
-### Hygon DCU
+### Hygon
 
-- config block: `hygon:` | annotation: `hami.io/node-dcu-register` (**CSV**, not JSON) | count: `hygon.com/dcunum`
-- mock registers: `hygon.com/dcumem`, and -- when the config sets `resourceCoreName` -- `hygon.com/dcucores` (sum of per-card `devcore`)
+- config block: `hygon:` | annotation: `hami.io/node-hcu-register` (**CSV**, not JSON) | count: `hygon.com/hcunum`
+- mock registers: `hygon.com/hcumem`, and -- when the config sets `resourceCoreName` -- `hygon.com/hcucores` (sum of per-card `devcore`)
+
+The names follow `hygon.resourcePrefix` (HAMi default `hcu`). With `resourcePrefix: dcu`, or a HAMi release without that key, use `dcu` instead of `hcu` in the annotation and the resource names.
 
 ```bash
-# (2) count resource: 2 DCUs
+# (2) count resource: 2 cards
 kubectl patch node <node> --subresource=status --type=json \
-  -p '[{"op":"add","path":"/status/capacity/hygon.com~1dcunum","value":"2"}]'
+  -p '[{"op":"add","path":"/status/capacity/hygon.com~1hcunum","value":"2"}]'
 # (1) annotation: CSV form is "id,count,devmem,devcore,type,numa,health,index,mode:" per card
 kubectl annotate node <node> \
-  'hami.io/node-dcu-register=DCU-MOCK-0,2,16384,100,Z100L,0,true,0,hami-core:DCU-MOCK-1,2,16384,100,Z100L,1,true,1,hami-core:'
+  'hami.io/node-hcu-register=DCU-MOCK-0,2,16384,100,Z100L,0,true,0,hami-core:DCU-MOCK-1,2,16384,100,Z100L,1,true,1,hami-core:'
 # verify
 kubectl get node <node> -o json | jq '.status.allocatable|with_entries(select(.key|test("hygon.com")))'
-# expect: hygon.com/dcumem=32768, hygon.com/dcucores=200  (2 cards x devcore 100)
+# expect: hygon.com/hcumem=32768, hygon.com/hcucores=200  (2 cards x devcore 100)
 ```
 
 ## Ascend config compatibility (new vs legacy)
@@ -153,7 +155,7 @@ The new nested format is tried first; if that fails it falls back to the legacy 
 | Devices    | Mocking Resources |
 | :---       | :----   |
 | Nvidia GPU | `nvidia.com/gpumem`, `nvidia.com/gpumem-percentage`, `nvidia.com/gpucores` |
-| Hygon DCU  | `hygon.com/dcumem`, `hygon.com/dcucores` (when `resourceCoreName` is set) |
+| Hygon      | `hygon.com/hcumem`, `hygon.com/hcucores` (when `resourceCoreName` is set) |
 | Ascend     | `huawei.com/Ascend{chip}-memory`, `huawei.com/Ascend{chip}-core` (when `resourceCoreName` is set **and** the node is in `hami-vnpu-core` mode) |
 
 **Note:** If the counted memory is too large (e.g. > 120GB) it may display as 0. Set `memoryFactor` in the `hami-scheduler-device` ConfigMap (default 1).
