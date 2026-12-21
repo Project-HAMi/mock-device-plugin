@@ -46,4 +46,5 @@ kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/fake --timeout=60s
 kubectl delete pod fake
 
 kubectl -n kube-system delete pod -l app.kubernetes.io/component=hami-mock-device-plugin
+sleep 15 # the kubelet reports the old value for up to 10 seconds
 expect nvidia.com/gpumem=81920
