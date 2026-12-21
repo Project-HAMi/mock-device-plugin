@@ -107,3 +107,20 @@ func TestGetResource_LogsWhyACardIsMissing(t *testing.T) {
 		t.Errorf("reason missing in %q", out.String())
 	}
 }
+
+func TestGetResource_CoresOfSlicedCards(t *testing.T) {
+	dev := InitNvidiaDevice(NvidiaConfig{ResourceCountName: "nvidia.com/gpu", ResourceCoreName: "nvidia.com/gpucores"})
+	for card, want := range map[string]int{
+		`{"count":7,"devcore":100,"health":true,"mode":"hami-core"}`:                                                    100,
+		`{"count":7,"devcore":100,"health":true,"mode":"mig"}`:                                                          700,
+		`{"count":8,"devcore":100,"health":true,"mode":"mps-v3","custominfo":{"mpsV3ComputeStrategy":"namespace-cap"}}`: 800,
+		`{"devcore":100,"health":true,"mode":"mig"}`:                                                                    100,
+	} {
+		node := &corev1.Node{}
+		node.Annotations = map[string]string{RegisterAnnos: "[" + card + "]"}
+		node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("1")}
+		if got := dev.GetResource(node)["gpucores"]; got != want {
+			t.Errorf("%s: gpucores = %d, want %d", card, got, want)
+		}
+	}
+}

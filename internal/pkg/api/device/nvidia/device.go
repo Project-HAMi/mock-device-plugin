@@ -103,7 +103,7 @@ func (dev *NvidiaGPUDevices) GetResource(n *corev1.Node) map[string]int {
 			continue
 		}
 		resourceMap[memoryResourceName] += int(val.Devmem)
-		resourceMap[coreResourceName] += int(val.Devcore)
+		resourceMap[coreResourceName] += cores(val)
 		resourceMap[memoryPercentageName] += 100
 	}
 	if dev.config.MemoryFactor > 1 {
@@ -120,6 +120,15 @@ func (dev *NvidiaGPUDevices) GetResource(n *corev1.Node) map[string]int {
 		resourceMap[memoryPercentageName],
 	)
 	return resourceMap
+}
+
+// cores is what the pods on a card can request in total. On MIG and MPS v3 cards
+// HAMi charges the slice, not the request, so each of the count pods can ask for 100.
+func cores(d *device.DeviceInfo) int {
+	if d.Mode == "mig" || d.Mode == "mps-v3" {
+		return max(int(d.Devcore), 100*int(d.Count))
+	}
+	return int(d.Devcore)
 }
 
 // schedulable is false for cards HAMi never gives to a pod: GPUs served
