@@ -209,3 +209,11 @@ func TestManagerRegistersAgainWhenDropped(t *testing.T) {
 		t.Fatal("still running after SIGTERM")
 	}
 }
+
+func TestManagerSkipsNamesWithASlash(t *testing.T) {
+	m := NewManager(fakeLister{})
+	m.add(PluginNameList{"a/../kubelet.sock", "mem"})
+	if len(m.plugins) != 1 || m.plugins["mem"] == nil {
+		t.Errorf("plugins = %v, want only mem", m.plugins)
+	}
+}
