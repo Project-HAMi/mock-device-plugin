@@ -30,6 +30,9 @@ import (
 // A larger list breaks the stream and the resource drops to 0.
 const maxListSize = 4 << 20
 
+// watchInterval is how often ListAndWatch looks for a changed count.
+var watchInterval = 10 * time.Second
+
 // Plugin is identical to DevicePluginServer interface of device plugin API.
 type MockPlugin struct {
 	ManagedResource string
@@ -99,17 +102,20 @@ func mockDevices(resource string, count int) []*kubeletdevicepluginv1beta1.Devic
 // Whenever a Device state change or a Device disappears, ListAndWatch
 // returns the new list
 func (p *MockPlugin) ListAndWatch(e *kubeletdevicepluginv1beta1.Empty, s kubeletdevicepluginv1beta1.DevicePlugin_ListAndWatchServer) error {
+	last := -1
 	for {
-		count := p.GetCount()
-		devs := mockDevices(p.ManagedResource, count)
-		klog.Infoln("Device Registered", p.ManagedResource, count)
-		if err := s.Send(&kubeletdevicepluginv1beta1.ListAndWatchResponse{Devices: devs}); err != nil {
-			return err
+		if count := p.GetCount(); count != last {
+			devs := mockDevices(p.ManagedResource, count)
+			klog.Infoln("Device Registered", p.ManagedResource, count)
+			if err := s.Send(&kubeletdevicepluginv1beta1.ListAndWatchResponse{Devices: devs}); err != nil {
+				return err
+			}
+			last = count
 		}
 		select {
 		case <-s.Context().Done():
 			return s.Context().Err()
-		case <-time.After(10 * time.Second):
+		case <-time.After(watchInterval):
 		}
 	}
 }

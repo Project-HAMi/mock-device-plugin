@@ -17,7 +17,9 @@ limitations under the License.
 package mock
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	dp "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
@@ -42,5 +44,32 @@ func TestMockDevicesFitInKubeletMessage(t *testing.T) {
 				t.Errorf("message is %d bytes, kubelet accepts %d", size, 4<<20)
 			}
 		})
+	}
+}
+
+func TestListAndWatchSendsOnlyChanges(t *testing.T) {
+	old := watchInterval
+	watchInterval = 5 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	stream := &watchStream{ctx: ctx, sent: make(chan struct{}, 100)}
+	p := &MockPlugin{ManagedResource: "gpumem"}
+	done := make(chan struct{})
+	go func() {
+		_ = p.ListAndWatch(&dp.Empty{}, stream)
+		close(done)
+	}()
+	defer func() {
+		cancel()
+		<-done
+		watchInterval = old
+	}()
+	time.Sleep(100 * time.Millisecond)
+	if got := len(stream.sent); got != 1 {
+		t.Fatalf("sent %d lists for an unchanged count, want 1", got)
+	}
+	p.SetCount(5)
+	time.Sleep(100 * time.Millisecond)
+	if got := len(stream.sent); got != 2 {
+		t.Errorf("sent %d lists after one change, want 2", got)
 	}
 }
