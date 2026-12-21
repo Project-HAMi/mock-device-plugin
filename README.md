@@ -157,7 +157,7 @@ kubectl patch node <node> --subresource=status --type=json \
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report bugs in the [issues](https://github.com/Project-HAMi/mock-device-plugin/issues) with the plugin log and the node annotation. Report security problems as described in [SECURITY.md](SECURITY.md).
 
 ## Maintainers
 
