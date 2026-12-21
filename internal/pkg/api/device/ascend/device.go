@@ -21,9 +21,9 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/mock"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/dpm"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/dpm"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/mock"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/klog/v2"

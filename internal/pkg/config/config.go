@@ -23,10 +23,10 @@ import (
 	"gopkg.in/yaml.v2"
 	"k8s.io/klog/v2"
 
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/ascend"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/hygon"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/nvidia"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device/ascend"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device/hygon"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device/nvidia"
 )
 
 type Config struct {

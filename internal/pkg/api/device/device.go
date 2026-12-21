@@ -27,8 +27,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/HAMi/mock-device-plugin/internal/pkg/mock"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/util/client"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/mock"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/util/client"
 
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"

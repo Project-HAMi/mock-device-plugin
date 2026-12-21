@@ -22,8 +22,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/config"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/config"
 
 	"k8s.io/klog/v2"
 )

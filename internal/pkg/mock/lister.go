@@ -16,7 +16,7 @@ package mock
 import (
 	"sync"
 
-	"github.com/HAMi/mock-device-plugin/internal/pkg/dpm"
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/dpm"
 	dp "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
 
