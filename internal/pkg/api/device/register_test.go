@@ -17,16 +17,19 @@ limitations under the License.
 package device
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/mock"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/klog/v2"
 )
 
 type namedDevice struct{ stoppedDevice }
@@ -60,4 +63,34 @@ func TestRegisterReadsItsNode(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("nothing announced")
 	}
+
+	out := &logs{lines: make(chan string, 100)}
+	klog.LogToStderr(false)
+	klog.SetOutput(out)
+	defer func() {
+		klog.SetOutput(io.Discard)
+		klog.LogToStderr(true)
+	}()
+	t.Setenv("NODE_NAME", "node-b") // the API server answers 404
+	go Register(lister, namedDevice{})
+	for deadline := time.After(10 * time.Second); ; {
+		select {
+		case line := <-out.lines:
+			if strings.Contains(line, "Get node error: ") {
+				return
+			}
+		case <-deadline:
+			t.Fatal("API error not logged")
+		}
+	}
+}
+
+type logs struct{ lines chan string }
+
+func (l *logs) Write(p []byte) (int, error) {
+	select {
+	case l.lines <- string(p):
+	default:
+	}
+	return len(p), nil
 }

@@ -89,7 +89,7 @@ func Register(l *mock.MockLister, dev Devices) {
 		node, err := client.GetClient().CoreV1().Nodes().Get(ctx, nodeName, v1.GetOptions{})
 		cancel()
 		if err != nil {
-			klog.Error("Get node error", err.Error())
+			klog.Errorf("Get node error: %v", err)
 		} else {
 			resourceMap := dev.GetResource(node)
 			l.SetResource(resourceMap)
