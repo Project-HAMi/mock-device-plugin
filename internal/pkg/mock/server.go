@@ -39,24 +39,6 @@ type MockPlugin struct {
 	count           atomic.Int64
 }
 
-// Start is an optional interface that could be implemented by plugin.
-// If case Start is implemented, it will be executed by Manager after
-// plugin instantiation and before its registration to kubelet. This
-// method could be used to prepare resources before they are offered
-// to Kubernetes.
-func (p *MockPlugin) Start() error {
-	klog.Infoln("Mock manager start")
-	return nil
-}
-
-// Stop is an optional interface that could be implemented by plugin.
-// If case Stop is implemented, it will be executed by Manager after the
-// plugin is unregistered from kubelet. This method could be used to tear
-// down resources.
-func (p *MockPlugin) Stop() error {
-	return nil
-}
-
 // GetDevicePluginOptions returns options to be communicated with Device
 // Manager
 func (p *MockPlugin) GetDevicePluginOptions(ctx context.Context, e *kubeletdevicepluginv1beta1.Empty) (*kubeletdevicepluginv1beta1.DevicePluginOptions, error) {

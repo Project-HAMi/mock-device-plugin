@@ -43,26 +43,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Usage:")
 		flag.PrintDefaults()
 	}
+	klog.InitFlags(nil)
 	config.GlobalFlagSet()
 	flag.Parse()
-	syncKlogFlags(flag.CommandLine)
 	klog.Infof("Starting mock device plugin %s", gitDescribe)
 	config.InitDevices()
 	if err := device.RunManagers(); err != nil {
 		klog.Fatalf("Failed to run device managers: %v", err)
 	}
-}
-
-// syncKlogFlags hands the parsed flags to klog. glog, used by the device plugin
-// manager, already owns -v and the other names on the command line.
-func syncKlogFlags(parsed *flag.FlagSet) {
-	klogFlags := flag.NewFlagSet("klog", flag.ContinueOnError)
-	klog.InitFlags(klogFlags)
-	parsed.Visit(func(f *flag.Flag) {
-		if klogFlags.Lookup(f.Name) != nil {
-			if err := klogFlags.Set(f.Name, f.Value.String()); err != nil {
-				klog.Errorf("Failed to set klog flag %s: %v", f.Name, err)
-			}
-		}
-	})
 }

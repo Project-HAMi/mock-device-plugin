@@ -22,7 +22,7 @@ import (
 	//"github.com/HAMi/mock-device-plugin/internal/pkg/mock"
 	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device"
 
-	//"github.com/kubevirt/device-plugin-manager/pkg/dpm"
+	//"github.com/HAMi/mock-device-plugin/internal/pkg/dpm"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
