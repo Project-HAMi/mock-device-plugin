@@ -18,13 +18,17 @@ package dpm
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	pluginapi "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
 
@@ -36,6 +40,14 @@ func (*fakePlugin) GetDevicePluginOptions(context.Context, *pluginapi.Empty) (*p
 	return &pluginapi.DevicePluginOptions{}, nil
 }
 
+func (*fakePlugin) ListAndWatch(_ *pluginapi.Empty, s pluginapi.DevicePlugin_ListAndWatchServer) error {
+	if err := s.Send(&pluginapi.ListAndWatchResponse{}); err != nil {
+		return err
+	}
+	<-s.Context().Done()
+	return s.Context().Err()
+}
+
 type fakeLister struct{}
 
 func (fakeLister) GetResourceNamespace() string                  { return "example.com" }
@@ -45,9 +57,13 @@ func (fakeLister) NewPlugin(string) pluginapi.DevicePluginServer { return &fakeP
 type fakeKubelet struct {
 	pluginapi.UnimplementedRegistrationServer
 	registered chan string
+	reject     *atomic.Int32 // registrations to refuse
 }
 
 func (k fakeKubelet) Register(_ context.Context, r *pluginapi.RegisterRequest) (*pluginapi.Empty, error) {
+	if k.reject != nil && k.reject.Add(-1) >= 0 {
+		return nil, errors.New("refused")
+	}
 	k.registered <- r.ResourceName
 	return &pluginapi.Empty{}, nil
 }
@@ -109,5 +125,67 @@ func TestManagerFollowsKubelet(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "example.com_mem")); !os.IsNotExist(err) {
 		t.Errorf("socket left behind: %v", err)
+	}
+}
+
+// startManager runs m.Run against a kubelet that refuses the first registrations.
+func startManager(t *testing.T, refuse int32) (string, fakeKubelet, <-chan struct{}) {
+	t.Helper()
+	dir, err := os.MkdirTemp("/tmp", "dpm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	kubelet := fakeKubelet{registered: make(chan string, 10), reject: &atomic.Int32{}}
+	kubelet.reject.Store(refuse)
+	t.Cleanup(kubelet.serve(t, dir).Stop)
+	m := NewManager(fakeLister{})
+	m.dir = dir
+	done := make(chan struct{})
+	go func() {
+		m.Run()
+		close(done)
+	}()
+	return dir, kubelet, done
+}
+
+func TestManagerRegistersAgainWhenDropped(t *testing.T) {
+	dir, kubelet, done := startManager(t, 2)
+	kubelet.wait(t) // after two refusals
+
+	conn, err := grpc.NewClient("unix://"+filepath.Join(dir, "example.com_mem"),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stream, err := pluginapi.NewDevicePluginClient(conn).ListAndWatch(ctx, &pluginapi.Empty{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stream.Recv(); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	kubelet.wait(t) // stream closed
+
+	if err := os.Remove(filepath.Join(dir, "example.com_mem")); err != nil {
+		t.Fatal(err)
+	}
+	kubelet.wait(t) // socket removed
+
+	time.Sleep(3 * checkInterval)
+	if n := len(kubelet.registered); n != 0 {
+		t.Errorf("registered %d more times without a reason", n)
+	}
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("still running after SIGTERM")
 	}
 }
