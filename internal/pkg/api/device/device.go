@@ -36,19 +36,18 @@ import (
 )
 
 type DeviceInfo struct {
-	ID              string          `json:"id,omitempty"`
-	Index           uint            `json:"index,omitempty"`
-	Count           int32           `json:"count,omitempty"`
-	Devmem          int32           `json:"devmem,omitempty"`
-	Devcore         int32           `json:"devcore,omitempty"`
-	Type            string          `json:"type,omitempty"`
-	Numa            int             `json:"numa,omitempty"`
-	Mode            string          `json:"mode,omitempty"`
-	MIGTemplate     []Geometry      `json:"migtemplate,omitempty"`
-	Health          bool            `json:"health,omitempty"`
-	DeviceVendor    string          `json:"devicevendor,omitempty"`
-	CustomInfo      map[string]any  `json:"custominfo,omitempty"`
-	DevicePairScore DevicePairScore `json:"devicepairscore,omitempty"`
+	ID           string         `json:"id,omitempty"`
+	Index        uint           `json:"index,omitempty"`
+	Count        int32          `json:"count,omitempty"`
+	Devmem       int32          `json:"devmem,omitempty"`
+	Devcore      int32          `json:"devcore,omitempty"`
+	Type         string         `json:"type,omitempty"`
+	Numa         int            `json:"numa,omitempty"`
+	Mode         string         `json:"mode,omitempty"`
+	MIGTemplate  []Geometry     `json:"migtemplate,omitempty"`
+	Health       bool           `json:"health,omitempty"`
+	DeviceVendor string         `json:"devicevendor,omitempty"`
+	CustomInfo   map[string]any `json:"custominfo,omitempty"`
 }
 
 type MigTemplate struct {
@@ -64,12 +63,6 @@ type MigTemplateUsage struct {
 }
 
 type Geometry []MigTemplate
-
-type DevicePairScores []DevicePairScore
-type DevicePairScore struct {
-	ID     string         `json:"uuid,omitempty"`
-	Scores map[string]int `json:"score,omitempty"`
-}
 
 type Devices interface {
 	CommonWord() string
@@ -247,14 +240,6 @@ func EncodeNodeDevices(dlist []*DeviceInfo) string {
 	tmp := builder.String()
 	klog.V(5).Infof("Encoded node Devices: %s", tmp)
 	return tmp
-}
-
-func DecodePairScores(pairScores string) (*DevicePairScores, error) {
-	devicePairScores := &DevicePairScores{}
-	if err := json.Unmarshal([]byte(pairScores), devicePairScores); err != nil {
-		return nil, err
-	}
-	return devicePairScores, nil
 }
 
 func CheckHealthy(n *corev1.Node, cardResourceName string) bool {

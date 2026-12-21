@@ -29,12 +29,11 @@ import (
 )
 
 const (
-	RegisterAnnos        = "hami.io/node-nvidia-register"
-	RegisterGPUPairScore = "hami.io/node-nvidia-score"
-	NvidiaGPUDevice      = "NVIDIA"
-	NvidiaGPUCommonWord  = "GPU"
-	Vendor               = "nvidia.com"
-	MigMode              = "mig"
+	RegisterAnnos       = "hami.io/node-nvidia-register"
+	NvidiaGPUDevice     = "NVIDIA"
+	NvidiaGPUCommonWord = "GPU"
+	Vendor              = "nvidia.com"
+	MigMode             = "mig"
 )
 
 type LibCudaLogLevel string
@@ -133,29 +132,6 @@ func (dev *NvidiaGPUDevices) GetNodeDevices(n *corev1.Node) ([]*device.DeviceInf
 		}
 	}
 
-	pairScores, ok := n.Annotations[RegisterGPUPairScore]
-	if !ok {
-		klog.V(5).InfoS("no topology score found", "node", n.Name)
-	} else {
-		devicePairScores, err := device.DecodePairScores(pairScores)
-		if err != nil {
-			klog.ErrorS(err, "failed to decode pair scores", "node", n.Name, "pair scores", pairScores)
-			return []*device.DeviceInfo{}, err
-		}
-		if devicePairScores != nil {
-			// fit pair score to device info
-			for _, deviceInfo := range nodedevices {
-				uuid := deviceInfo.ID
-
-				for _, devicePairScore := range *devicePairScores {
-					if devicePairScore.ID == uuid {
-						deviceInfo.DevicePairScore = devicePairScore
-						break
-					}
-				}
-			}
-		}
-	}
 	devDecoded := device.EncodeNodeDevices(nodedevices)
 	klog.V(5).InfoS("nodes device information", "node", n.Name, "nodedevices", devDecoded)
 	return nodedevices, nil

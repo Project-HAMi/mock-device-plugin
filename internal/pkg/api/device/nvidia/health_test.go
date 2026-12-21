@@ -38,3 +38,18 @@ func TestGetResource_SkipsUnhealthyCards(t *testing.T) {
 		t.Errorf("got %v, want one card", got)
 	}
 }
+
+func TestGetResource_IgnoresScore(t *testing.T) {
+	dev := InitNvidiaDevice(NvidiaConfig{ResourceCountName: "nvidia.com/gpu", ResourceMemoryName: "nvidia.com/gpumem"})
+	for _, score := range []string{"", "broken"} {
+		node := &corev1.Node{}
+		node.Annotations = map[string]string{
+			RegisterAnnos:               `[{"id":"A","devmem":1000,"devcore":100,"health":true}]`,
+			"hami.io/node-nvidia-score": score,
+		}
+		node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("1")}
+		if got := dev.GetResource(node)["gpumem"]; got != 1000 {
+			t.Errorf("score %q: gpumem = %d, want 1000", score, got)
+		}
+	}
+}
