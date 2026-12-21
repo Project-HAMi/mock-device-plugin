@@ -28,6 +28,7 @@ type MockLister struct {
 	Namespace     string
 	counts        map[string]int
 	pluginsMap    map[string]*MockPlugin
+	announced     map[string]bool
 	mutex         sync.Mutex
 }
 
@@ -38,6 +39,7 @@ func NewMockLister(namespace string) *MockLister {
 		Namespace:     namespace,
 		counts:        make(map[string]int),
 		pluginsMap:    make(map[string]*MockPlugin),
+		announced:     make(map[string]bool),
 	}
 }
 
@@ -79,32 +81,40 @@ func (l *MockLister) NewPlugin(resourceLastName string) dpm.PluginInterface {
 	return &mockPlugin
 }
 
+// SetResource updates the device counts and announces resource names not seen before.
+// Announced names stay in the list, because dpm stops every plugin missing from it.
+// A resource that is no longer reported drops to 0.
 func (l *MockLister) SetResource(resourceMap map[string]int) {
 	if len(resourceMap) == 0 {
 		return
 	}
+	if names := l.update(resourceMap); names != nil {
+		// Sent without the lock, NewPlugin needs it.
+		l.ResUpdateChan <- names
+	}
+}
+
+func (l *MockLister) update(resourceMap map[string]int) dpm.PluginNameList {
 	l.mutex.Lock()
 	defer l.mutex.Unlock()
 	l.counts = resourceMap
-	pluginNums := len(l.pluginsMap)
-
-	if pluginNums == 0 {
-		resourceNames := make([]string, 0, len(resourceMap))
-		hasNoZeroValue := false
-		for name, val := range resourceMap {
-			resourceNames = append(resourceNames, name)
-			if val > 0 {
-				hasNoZeroValue = true
-			}
-		}
-		if hasNoZeroValue {
-			l.ResUpdateChan <- resourceNames
-		}
-	} else {
-		for resourceName, val := range resourceMap {
-			if plugin, exists := l.pluginsMap[resourceName]; exists {
-				plugin.SetCount(val)
-			}
-		}
+	for name, plugin := range l.pluginsMap {
+		plugin.SetCount(resourceMap[name])
 	}
+	hasNew, hasDevices := false, false
+	for name, val := range resourceMap {
+		hasNew = hasNew || !l.announced[name]
+		hasDevices = hasDevices || val > 0
+	}
+	if !hasNew || !hasDevices {
+		return nil
+	}
+	for name := range resourceMap {
+		l.announced[name] = true
+	}
+	names := make(dpm.PluginNameList, 0, len(l.announced))
+	for name := range l.announced {
+		names = append(names, name)
+	}
+	return names
 }
