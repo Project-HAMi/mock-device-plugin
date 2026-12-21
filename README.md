@@ -112,7 +112,7 @@ kubectl -n kube-system get pods -l app.kubernetes.io/component=hami-mock-device-
 ```
 
 - `device ... is unhealthy on this node`: the count resource is missing or 0.
-- `no device ... on this node`: the annotation is missing or could not be read. The lines above it say why.
+- `no device ... on this node`: the annotation is missing or could not be read. The end of the line says why.
 
 ## Uninstall
 
