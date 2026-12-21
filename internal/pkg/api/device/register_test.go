@@ -1,0 +1,63 @@
+/*
+Copyright 2026 The HAMi Authors.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package device
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/mock"
+
+	corev1 "k8s.io/api/core/v1"
+)
+
+type namedDevice struct{ stoppedDevice }
+
+func (namedDevice) GetResource(n *corev1.Node) map[string]int { return map[string]int{n.Name: 1} }
+
+func TestRegisterReadsItsNode(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/nodes/node-a" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"kind":"Node","apiVersion":"v1","metadata":{"name":"node-a"}}`))
+	}))
+	defer api.Close()
+	kubeconfig := filepath.Join(t.TempDir(), "config")
+	data := "apiVersion: v1\nkind: Config\ncurrent-context: c\ncontexts: [{name: c, context: {cluster: c}}]\nclusters: [{name: c, cluster: {server: \"" + api.URL + "\"}}]\n"
+	if err := os.WriteFile(kubeconfig, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KUBECONFIG", kubeconfig)
+	t.Setenv("NODE_NAME", "node-a")
+	lister := mock.NewMockLister("example.com")
+	go Register(lister, namedDevice{})
+	select {
+	case names := <-lister.ResUpdateChan:
+		if len(names) != 1 || names[0] != "node-a" {
+			t.Errorf("announced %v", names)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("nothing announced")
+	}
+}

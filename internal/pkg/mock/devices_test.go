@@ -80,3 +80,25 @@ func TestListAndWatchSendsOnlyChanges(t *testing.T) {
 	p.SetCount(5)
 	wantOne("after a change")
 }
+
+func TestDevicesAreUniqueAndHealthy(t *testing.T) {
+	ids := map[string]bool{}
+	for _, dev := range mockDevices("gpumem", 100) {
+		if dev.Health != dp.Healthy {
+			t.Fatalf("%s is %s", dev.ID, dev.Health)
+		}
+		ids[dev.ID] = true
+	}
+	if len(ids) != 100 {
+		t.Errorf("%d different ids, want 100", len(ids))
+	}
+}
+
+func TestAllocateAnswersEveryContainer(t *testing.T) {
+	response, err := (&MockPlugin{}).Allocate(context.Background(), &dp.AllocateRequest{
+		ContainerRequests: []*dp.ContainerAllocateRequest{{}, {}},
+	})
+	if err != nil || len(response.ContainerResponses) != 2 {
+		t.Errorf("got %v, %v, want 2 responses", response, err)
+	}
+}
