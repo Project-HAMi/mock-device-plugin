@@ -25,7 +25,6 @@ import (
 
 func TestGetResource(t *testing.T) {
 
-	// 创建 NVIDIA 设备配置
 	config := NvidiaConfig{
 		ResourceCountName:            "nvidia.com/gpu",
 		ResourceMemoryName:           "nvidia.com/gpu-memory",
@@ -35,7 +34,6 @@ func TestGetResource(t *testing.T) {
 
 	dev := InitNvidiaDevice(config)
 
-	// 根据提供的 annotation 创建测试节点
 	node := corev1.Node{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "test-node-nvidia-a100",
