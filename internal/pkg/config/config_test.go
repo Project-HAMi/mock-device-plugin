@@ -89,3 +89,16 @@ vnpus:
 		}
 	}
 }
+
+func TestLoadConfigReportsErrors(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "device-config.yaml")
+	if _, err := LoadConfig(path); err == nil {
+		t.Error("no error for a missing file")
+	}
+	if err := os.WriteFile(path, []byte("nvidia:\n  memoryFactor: ten\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(path); err == nil {
+		t.Error("no error for a broken file")
+	}
+}
