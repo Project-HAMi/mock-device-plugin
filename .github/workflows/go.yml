@@ -13,6 +13,11 @@ on:
   pull_request:
     branches: [ "master" ]
 
+# A newer push replaces a running build, so an older commit never ends up as latest.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-22.04
@@ -21,14 +26,16 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: '1.20'
+          go-version-file: go.mod
       - name: Build
         run: go build -o ./k8s-device-plugin cmd/k8s-device-plugin/main.go
       - name: Run tests
         run: |
-          go test ./internal/pkg/api/... -v
+          go vet ./...
+          go test -race ./...
 
   build:
+    needs: test
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
