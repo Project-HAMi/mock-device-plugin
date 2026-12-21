@@ -19,6 +19,7 @@ package nvidia
 import (
 	"cmp"
 	"errors"
+	"fmt"
 
 	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device"
 	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/dpm"
@@ -64,11 +65,13 @@ func (dev *NvidiaGPUDevices) GetNodeDevices(n *corev1.Node) ([]*device.DeviceInf
 	if !ok {
 		return []*device.DeviceInfo{}, errors.New("annos not found " + RegisterAnnos)
 	}
-	nodedevices, err := device.UnMarshalNodeDevices(devEncoded)
-	if err != nil {
-		klog.Infof("decode error. try to decode with old method. error %s", err.Error())
+	nodedevices, jsonErr := device.UnMarshalNodeDevices(devEncoded)
+	if jsonErr != nil {
+		klog.Infof("decode error. try to decode with old method. error %s", jsonErr.Error())
+		var err error
 		nodedevices, err = device.DecodeNodeDevices(devEncoded)
 		if err != nil {
+			err = fmt.Errorf("not JSON: %w, not CSV: %w", jsonErr, err)
 			klog.ErrorS(err, "failed to decode node devices", "node", n.Name, "device annotation", devEncoded)
 			return []*device.DeviceInfo{}, err
 		}
