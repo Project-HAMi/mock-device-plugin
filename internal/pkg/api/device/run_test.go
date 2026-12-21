@@ -25,10 +25,9 @@ import (
 
 type stoppedDevice struct{ release chan struct{} }
 
-func (stoppedDevice) CommonWord() string                                 { return "stopped" }
-func (stoppedDevice) GetNodeDevices(*corev1.Node) ([]*DeviceInfo, error) { return nil, nil }
-func (stoppedDevice) GetResource(*corev1.Node) map[string]int            { return nil }
-func (d stoppedDevice) RunManager()                                      { <-d.release }
+func (stoppedDevice) CommonWord() string                      { return "stopped" }
+func (stoppedDevice) GetResource(*corev1.Node) map[string]int { return nil }
+func (d stoppedDevice) RunManager()                           { <-d.release }
 
 func TestRunManagersReturnsWhenManagersStop(t *testing.T) {
 	t.Setenv("NODE_NAME", "node")

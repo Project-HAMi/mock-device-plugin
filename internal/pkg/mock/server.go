@@ -47,22 +47,6 @@ func (p *MockPlugin) GetDevicePluginOptions(ctx context.Context, e *kubeletdevic
 	return &kubeletdevicepluginv1beta1.DevicePluginOptions{}, nil
 }
 
-// PreStartContainer is expected to be called before each container start if indicated by plugin during registration phase.
-// PreStartContainer allows kubelet to pass reinitialized devices to containers.
-// PreStartContainer allows Device Plugin to run device specific operations on the Devices requested
-func (p *MockPlugin) PreStartContainer(ctx context.Context, r *kubeletdevicepluginv1beta1.PreStartContainerRequest) (*kubeletdevicepluginv1beta1.PreStartContainerResponse, error) {
-	return &kubeletdevicepluginv1beta1.PreStartContainerResponse{}, nil
-}
-
-// GetPreferredAllocation returns a preferred set of devices to allocate
-// from a list of available ones. The resulting preferred allocation is not
-// guaranteed to be the allocation ultimately performed by the
-// devicemanager. It is only designed to help the devicemanager make a more
-// informed allocation decision when possible.
-func (p *MockPlugin) GetPreferredAllocation(context.Context, *kubeletdevicepluginv1beta1.PreferredAllocationRequest) (*kubeletdevicepluginv1beta1.PreferredAllocationResponse, error) {
-	return &kubeletdevicepluginv1beta1.PreferredAllocationResponse{}, nil
-}
-
 // mockDevices builds count devices, or as many as fit in one kubelet message.
 func mockDevices(resource string, count int) []*kubeletdevicepluginv1beta1.Device {
 	var devs []*kubeletdevicepluginv1beta1.Device

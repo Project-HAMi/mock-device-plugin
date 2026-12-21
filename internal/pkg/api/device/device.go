@@ -50,7 +50,6 @@ type DeviceInfo struct {
 
 type Devices interface {
 	CommonWord() string
-	GetNodeDevices(n *corev1.Node) ([]*DeviceInfo, error)
 	GetResource(n *corev1.Node) map[string]int
 	RunManager()
 }
