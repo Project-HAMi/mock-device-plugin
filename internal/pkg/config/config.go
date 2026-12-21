@@ -24,31 +24,15 @@ import (
 	"k8s.io/klog/v2"
 
 	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/amd"
 	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/ascend"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/awsneuron"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/cambricon"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/enflame"
 	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/hygon"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/iluvatar"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/kunlun"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/metax"
-	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/mthreads"
 	"github.com/HAMi/mock-device-plugin/internal/pkg/api/device/nvidia"
 )
 
 type Config struct {
-	NvidiaConfig    nvidia.NvidiaConfig       `yaml:"nvidia"`
-	MetaxConfig     metax.MetaxConfig         `yaml:"metax"`
-	HygonConfig     hygon.HygonConfig         `yaml:"hygon"`
-	CambriconConfig cambricon.CambriconConfig `yaml:"cambricon"`
-	MthreadsConfig  mthreads.MthreadsConfig   `yaml:"mthreads"`
-	IluvatarConfig  []iluvatar.IluvatarConfig `yaml:"iluvatars"`
-	EnflameConfig   enflame.EnflameConfig     `yaml:"enflame"`
-	KunlunConfig    kunlun.KunlunConfig       `yaml:"kunlun"`
-	AWSNeuronConfig awsneuron.AWSNeuronConfig `yaml:"awsneuron"`
-	AMDGPUConfig    amd.AMDConfig             `yaml:"amd"`
-	VNPUs           ascend.VNPUs              `yaml:"vnpus"`
+	NvidiaConfig nvidia.NvidiaConfig `yaml:"nvidia"`
+	HygonConfig  hygon.HygonConfig   `yaml:"hygon"`
+	VNPUs        ascend.VNPUs        `yaml:"vnpus"`
 }
 
 var (
@@ -72,31 +56,11 @@ func LoadConfig(path string) (*Config, error) {
 
 func InitDevicesWithConfig(config *Config) error {
 	device.DevicesMap = make(map[string]device.Devices)
-	/*amdDevice := amd.InitAMDDevice(config.AMDGPUConfig)
-	if amdDevice != nil {
-		device.DevicesMap[amdDevice.CommonWord()] = amdDevice
-	}*/
 	for _, dev := range ascend.InitDevices(config.VNPUs) {
 		commonWord := dev.CommonWord()
 		device.DevicesMap[commonWord] = dev
 		klog.Infof("Ascend device %s initialized", commonWord)
 	}
-	/*awsNeuronDevice := awsneuron.InitAWSNeuronDevice(config.AWSNeuronConfig)
-	if awsNeuronDevice != nil {
-		device.DevicesMap[awsNeuronDevice.CommonWord()] = awsNeuronDevice
-	}
-	cambriconDevice := cambricon.InitMLUDevice(config.CambriconConfig)
-	if cambriconDevice != nil {
-		device.DevicesMap[cambriconDevice.CommonWord()] = cambriconDevice
-	}
-	enflameDevice := enflame.InitEnflameVGCUDevice(config.EnflameConfig)
-	if enflameDevice != nil {
-		device.DevicesMap[enflameDevice.CommonWord()] = enflameDevice
-	}
-	kunlunDevice := kunlun.InitKunlunVDevice(config.KunlunConfig)
-	if kunlunDevice != nil {
-		device.DevicesMap[kunlunDevice.CommonWord()] = kunlunDevice
-	}*/
 	hygonDevice := hygon.InitDCUDevice(config.HygonConfig)
 	if hygonDevice != nil {
 		device.DevicesMap[hygonDevice.CommonWord()] = hygonDevice
