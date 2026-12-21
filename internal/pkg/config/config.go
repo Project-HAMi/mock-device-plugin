@@ -68,10 +68,6 @@ func InitDevicesWithConfig(config *Config) {
 }
 
 func InitDevices() {
-	if len(device.DevicesMap) > 0 {
-		klog.Info("Devices are already initialized, skipping initialization")
-		return
-	}
 	klog.Infof("Loading device configuration from file: %s", configFile)
 	config, err := LoadConfig(configFile)
 	if err != nil {

@@ -37,18 +37,9 @@ func TestInitDevices(t *testing.T) {
 			configs: []VNPUConfig{
 				{
 					CommonWord:         "Ascend310P",
-					ChipName:           "310P3",
 					ResourceName:       "huawei.com/Ascend310P",
 					ResourceMemoryName: "huawei.com/Ascend310P-memory",
-					MemoryAllocatable:  21527,
-					MemoryCapacity:     24576,
 					MemoryFactor:       1,
-					AICore:             8,
-					AICPU:              7,
-					Templates: []Template{
-						{Name: "vir01", Memory: 3072, AICore: 1, AICPU: 1},
-						{Name: "vir02", Memory: 6144, AICore: 2, AICPU: 4},
-					},
 				},
 			},
 			expectedCount:  1,
@@ -60,33 +51,15 @@ func TestInitDevices(t *testing.T) {
 			configs: []VNPUConfig{
 				{
 					CommonWord:         "Ascend310P",
-					ChipName:           "310P3",
 					ResourceName:       "huawei.com/Ascend310P",
 					ResourceMemoryName: "huawei.com/Ascend310P-memory",
-					MemoryAllocatable:  21527,
-					MemoryCapacity:     24576,
 					MemoryFactor:       1,
-					AICore:             8,
-					AICPU:              7,
-					Templates: []Template{
-						{Name: "vir01", Memory: 3072, AICore: 1, AICPU: 1},
-						{Name: "vir02", Memory: 6144, AICore: 2, AICPU: 4},
-					},
 				},
 				{
 					CommonWord:         "Ascend910B4",
-					ChipName:           "910B4",
 					ResourceName:       "huawei.com/Ascend910B4",
 					ResourceMemoryName: "huawei.com/Ascend910B4-memory",
-					MemoryAllocatable:  32768,
-					MemoryCapacity:     32768,
 					MemoryFactor:       1,
-					AICore:             20,
-					AICPU:              7,
-					Templates: []Template{
-						{Name: "vir05_1c_8g", Memory: 8192, AICore: 5, AICPU: 1},
-						{Name: "vir10_3c_16g", Memory: 16384, AICore: 10, AICPU: 2},
-					},
 				},
 			},
 			expectedCount:  2,
@@ -109,14 +82,6 @@ func TestInitDevices(t *testing.T) {
 				if tt.expectedCommon[i] != dev.CommonWord() {
 					t.Errorf("device %d: expected CommonWord %s, got %s",
 						i, tt.expectedCommon[i], dev.CommonWord())
-				}
-
-				if len(dev.config.Templates) > 0 {
-					for j := 1; j < len(dev.config.Templates); j++ {
-						if dev.config.Templates[j-1].Memory > dev.config.Templates[j].Memory {
-							t.Errorf("templates are not sorted by memory")
-						}
-					}
 				}
 
 				expectedAnno := "hami.io/node-register-" + tt.expectedCommon[i]

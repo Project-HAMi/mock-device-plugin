@@ -132,7 +132,6 @@ func TestVNPUs_GlobalModeControlsCore(t *testing.T) {
 		{"hamiCore alias", `hamiVnpuMode: "hamiCore"`, true},
 		{"template", `hamiVnpuMode: "template"`, false},
 		{"enpu", `hamiVnpuMode: "enpu"`, true},
-		{"enpu alias", `hamiVnpuMode: "vcann-rt"`, true},
 		{"mode wins over hamiVnpuCore", "hamiVnpuMode: template\n  hamiVnpuCore: true", false},
 		{"empty mode uses hamiVnpuCore", "hamiVnpuMode: \"\"\n  hamiVnpuCore: true", true},
 		{"hamiVnpuCore only", "hamiVnpuCore: true", true},

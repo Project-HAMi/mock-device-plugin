@@ -36,27 +36,17 @@ import (
 )
 
 type DeviceInfo struct {
-	ID           string         `json:"id,omitempty"`
-	Index        uint           `json:"index,omitempty"`
-	Count        int32          `json:"count,omitempty"`
-	Devmem       int32          `json:"devmem,omitempty"`
-	Devcore      int32          `json:"devcore,omitempty"`
-	Type         string         `json:"type,omitempty"`
-	Numa         int            `json:"numa,omitempty"`
-	Mode         string         `json:"mode,omitempty"`
-	MIGTemplate  []Geometry     `json:"migtemplate,omitempty"`
-	Health       bool           `json:"health,omitempty"`
-	DeviceVendor string         `json:"devicevendor,omitempty"`
-	CustomInfo   map[string]any `json:"custominfo,omitempty"`
+	ID         string         `json:"id,omitempty"`
+	Index      uint           `json:"index,omitempty"`
+	Count      int32          `json:"count,omitempty"`
+	Devmem     int32          `json:"devmem,omitempty"`
+	Devcore    int32          `json:"devcore,omitempty"`
+	Type       string         `json:"type,omitempty"`
+	Numa       int            `json:"numa,omitempty"`
+	Mode       string         `json:"mode,omitempty"`
+	Health     bool           `json:"health,omitempty"`
+	CustomInfo map[string]any `json:"custominfo,omitempty"`
 }
-
-type MigTemplate struct {
-	Name   string `yaml:"name"`
-	Memory int32  `yaml:"memory"`
-	Count  int32  `yaml:"count"`
-}
-
-type Geometry []MigTemplate
 
 type Devices interface {
 	CommonWord() string
@@ -195,33 +185,6 @@ func DecodeNodeDevices(str string) ([]*DeviceInfo, error) {
 		})
 	}
 	return retval, nil
-}
-
-func EncodeNodeDevices(dlist []*DeviceInfo) string {
-	builder := strings.Builder{}
-	for _, val := range dlist {
-		builder.WriteString(val.ID)
-		builder.WriteString(",")
-		builder.WriteString(strconv.FormatInt(int64(val.Count), 10))
-		builder.WriteString(",")
-		builder.WriteString(strconv.Itoa(int(val.Devmem)))
-		builder.WriteString(",")
-		builder.WriteString(strconv.Itoa(int(val.Devcore)))
-		builder.WriteString(",")
-		builder.WriteString(val.Type)
-		builder.WriteString(",")
-		builder.WriteString(strconv.Itoa(val.Numa))
-		builder.WriteString(",")
-		builder.WriteString(strconv.FormatBool(val.Health))
-		builder.WriteString(",")
-		builder.WriteString(strconv.Itoa(int(val.Index)))
-		builder.WriteString(",")
-		builder.WriteString(val.Mode)
-		builder.WriteString(OneContainerMultiDeviceSplitSymbol)
-	}
-	tmp := builder.String()
-	klog.V(5).Infof("Encoded node Devices: %s", tmp)
-	return tmp
 }
 
 func CheckHealthy(n *corev1.Node, cardResourceName string) bool {

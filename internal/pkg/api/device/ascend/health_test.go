@@ -21,7 +21,7 @@ import "testing"
 func TestGetResource_SkipsUnhealthyCards(t *testing.T) {
 	anno := `[{"id":"A","devmem":1000,"health":true},{"id":"B","index":1,"devmem":1000,"health":false}]`
 	node := newAscendNode("Ascend910B4", "huawei.com/Ascend910B4", anno, "8")
-	got := newDev("huawei.com/Ascend910B4-core", 20, 0, true).GetResource(node)
+	got := newDev("huawei.com/Ascend910B4-core", 0, true).GetResource(node)
 	if got["Ascend910B4-memory"] != 1000 || got["Ascend910B4-core"] != 100 {
 		t.Errorf("got %v, want one card", got)
 	}

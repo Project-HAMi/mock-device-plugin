@@ -53,14 +53,13 @@ func cards(n int, devmem, devcore int) string {
 	return "[" + strings.Join(items, ",") + "]"
 }
 
-func newDev(coreName string, aiCore, memFactor int32, hamiVnpuCore bool) *Devices {
+func newDev(coreName string, memFactor int32, hamiVnpuCore bool) *Devices {
 	return &Devices{
 		config: VNPUConfig{
 			CommonWord:         "Ascend910B4",
 			ResourceName:       "huawei.com/Ascend910B4",
 			ResourceMemoryName: "huawei.com/Ascend910B4-memory",
 			ResourceCoreName:   coreName,
-			AICore:             aiCore,
 			MemoryFactor:       memFactor,
 		},
 		hamiVnpuCore:     hamiVnpuCore,
@@ -89,7 +88,7 @@ func TestGetResource_Core(t *testing.T) {
 	}{
 		{
 			name:        "1 two cards -> 100 core per card (global hami-vnpu-core on)",
-			dev:         newDev(coreFull, 20, 0, true),
+			dev:         newDev(coreFull, 0, true),
 			anno:        cards(2, 32768, 20),
 			capacity:    "8",
 			wantMem:     65536,
@@ -98,7 +97,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:        "2 real scale (8 cards)",
-			dev:         newDev(coreFull, 20, 0, true),
+			dev:         newDev(coreFull, 0, true),
 			anno:        cards(8, 32768, 20),
 			capacity:    "32",
 			wantMem:     262144,
@@ -107,7 +106,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:        "3 annotation devcore omitted -> still 100 per card",
-			dev:         newDev(coreFull, 20, 0, true),
+			dev:         newDev(coreFull, 0, true),
 			anno:        cards(2, 21527, 0),
 			capacity:    "8",
 			wantMem:     43054,
@@ -116,7 +115,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:        "4 no resourceCoreName -> memory only (backward compat)",
-			dev:         newDev("", 20, 0, true),
+			dev:         newDev("", 0, true),
 			anno:        cards(2, 32768, 20),
 			capacity:    "8",
 			wantMem:     65536,
@@ -125,7 +124,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:        "5 MemoryFactor does not affect core",
-			dev:         newDev(coreFull, 20, 2, true),
+			dev:         newDev(coreFull, 2, true),
 			anno:        cards(2, 16384, 20),
 			capacity:    "8",
 			wantMem:     16384, // (16384*2)/2
@@ -134,7 +133,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:        "6 unhealthy node (capacity 0)",
-			dev:         newDev(coreFull, 20, 0, true),
+			dev:         newDev(coreFull, 0, true),
 			anno:        cards(2, 32768, 20),
 			capacity:    "0",
 			wantMem:     0,
@@ -143,7 +142,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:        "7 varying devcore in annotation is ignored for core",
-			dev:         newDev(coreFull, 20, 0, true),
+			dev:         newDev(coreFull, 0, true),
 			anno:        `[{"id":"A","devmem":32768,"devcore":20,"type":"Ascend910B4","health":true},{"id":"B","index":1,"devmem":32768,"devcore":0,"type":"Ascend910B4","health":true}]`,
 			capacity:    "8",
 			wantMem:     65536,
@@ -152,7 +151,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:        "8 no register annotation",
-			dev:         newDev(coreFull, 20, 0, true),
+			dev:         newDev(coreFull, 0, true),
 			anno:        "", // overwritten below to remove annotation
 			capacity:    "8",
 			wantMem:     0,
@@ -161,7 +160,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:        "9 hami-vnpu-core off globally, no node annotation -> memory only",
-			dev:         newDev(coreFull, 20, 0, false),
+			dev:         newDev(coreFull, 0, false),
 			anno:        cards(2, 32768, 20),
 			capacity:    "8",
 			wantMem:     65536,
@@ -170,7 +169,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:         "10 node annotation hami-vnpu-core=true overrides global off -> core reported",
-			dev:          newDev(coreFull, 20, 0, false),
+			dev:          newDev(coreFull, 0, false),
 			anno:         cards(2, 32768, 20),
 			nodeHamiCore: "true",
 			capacity:     "8",
@@ -180,7 +179,7 @@ func TestGetResource_Core(t *testing.T) {
 		},
 		{
 			name:         "11 node annotation hami-vnpu-core=false overrides global on -> memory only",
-			dev:          newDev(coreFull, 20, 0, true),
+			dev:          newDev(coreFull, 0, true),
 			anno:         cards(2, 32768, 20),
 			nodeHamiCore: "false",
 			capacity:     "8",
@@ -224,7 +223,7 @@ func TestGetResource_Core(t *testing.T) {
 func TestGetNodeDevices_RealAnnotation(t *testing.T) {
 	const realAnno = `[{"id":"7D16F664-806034F3-5BC13B72-D0D00485-104301E3","count":4,"devmem":32768,"devcore":20,"type":"Ascend910B4","health":true,"custominfo":{"NetworkID":0},"devicepairscore":{}},{"id":"16DFF664-806050DD-5CE21592-87D28485-104301E3","index":1,"count":4,"devmem":32768,"devcore":20,"type":"Ascend910B4","health":true,"custominfo":{"NetworkID":0},"devicepairscore":{}}]`
 
-	dev := newDev("huawei.com/Ascend910B4-core", 20, 0, true)
+	dev := newDev("huawei.com/Ascend910B4-core", 0, true)
 	node := newAscendNode("Ascend910B4", "huawei.com/Ascend910B4", realAnno, "32")
 
 	devs, err := dev.GetNodeDevices(node)
@@ -249,9 +248,6 @@ func TestGetNodeDevices_RealAnnotation(t *testing.T) {
 		}
 		if !d.Health {
 			t.Errorf("dev[%d].Health = false, want true", i)
-		}
-		if d.DeviceVendor != "Ascend910B4" {
-			t.Errorf("dev[%d].DeviceVendor = %q, want Ascend910B4", i, d.DeviceVendor)
 		}
 	}
 	if devs[0].Index != 0 {

@@ -34,7 +34,7 @@ const maxListSize = 4 << 20
 // watchInterval is how often ListAndWatch looks for a changed count.
 var watchInterval = 10 * time.Second
 
-// Plugin is identical to DevicePluginServer interface of device plugin API.
+// MockPlugin serves one resource as a number of fake devices.
 type MockPlugin struct {
 	kubeletdevicepluginv1beta1.UnimplementedDevicePluginServer
 	ManagedResource string

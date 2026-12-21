@@ -20,7 +20,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"sort"
 
 	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/api/device"
 	"github.com/Project-HAMi/mock-device-plugin/internal/pkg/dpm"
@@ -45,25 +44,12 @@ const vnpuNodeSelectorAnnotation = "hami-vnpu-core"
 // enpuNodeAnnotation is the same signal for ENPU mode.
 const enpuNodeAnnotation = "hami.io/enpu"
 
-type Template struct {
-	Name   string `yaml:"name"`
-	Memory int64  `yaml:"memory"`
-	AICore int32  `yaml:"aiCore,omitempty"`
-	AICPU  int32  `yaml:"aiCPU,omitempty"`
-}
-
 type VNPUConfig struct {
-	CommonWord         string     `yaml:"commonWord"`
-	ChipName           string     `yaml:"chipName"`
-	ResourceName       string     `yaml:"resourceName"`
-	ResourceMemoryName string     `yaml:"resourceMemoryName"`
-	ResourceCoreName   string     `yaml:"resourceCoreName"`
-	MemoryAllocatable  int64      `yaml:"memoryAllocatable"`
-	MemoryCapacity     int64      `yaml:"memoryCapacity"`
-	MemoryFactor       int32      `yaml:"memoryFactor"`
-	AICore             int32      `yaml:"aiCore"`
-	AICPU              int32      `yaml:"aiCPU"`
-	Templates          []Template `yaml:"templates"`
+	CommonWord         string `yaml:"commonWord"`
+	ResourceName       string `yaml:"resourceName"`
+	ResourceMemoryName string `yaml:"resourceMemoryName"`
+	ResourceCoreName   string `yaml:"resourceCoreName"`
+	MemoryFactor       int32  `yaml:"memoryFactor"`
 }
 
 type Devices struct {
@@ -85,9 +71,6 @@ func InitDevices(vnpus VNPUs) []*Devices {
 			enpu:             vnpus.enpu(),
 			nodeRegisterAnno: fmt.Sprintf("hami.io/node-register-%s", commonWord),
 		}
-		sort.Slice(dev.config.Templates, func(i, j int) bool {
-			return dev.config.Templates[i].Memory < dev.config.Templates[j].Memory
-		})
 		devs = append(devs, dev)
 		klog.Infof("load ascend vnpu config %s: %v", commonWord, dev.config)
 	}
@@ -104,9 +87,6 @@ func (dev *Devices) GetNodeDevices(n *corev1.Node) ([]*device.DeviceInfo, error)
 		return []*device.DeviceInfo{}, fmt.Errorf("annos not found %s", dev.nodeRegisterAnno)
 	}
 	nodeDevices, err := device.UnMarshalNodeDevices(anno)
-	for idx := range nodeDevices {
-		nodeDevices[idx].DeviceVendor = dev.config.CommonWord
-	}
 	if err != nil {
 		klog.ErrorS(err, "failed to unmarshal node devices", "node", n.Name, "device annotation", anno)
 		return []*device.DeviceInfo{}, err
