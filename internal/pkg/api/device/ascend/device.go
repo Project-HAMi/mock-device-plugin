@@ -38,7 +38,7 @@ const ascendCardCorePercentage = 100
 // vnpuNodeSelectorAnnotation is the node annotation the real ascend-device-plugin
 // writes to advertise whether a node runs in hami-vnpu-core (soft-partition) mode.
 // The HAMi scheduler reads it as the authoritative per-node signal (it takes
-// precedence over the global vnpus.hamiVnpuCore config). See ascend-device-plugin
+// precedence over the global vnpus.hamiVnpuMode config). See ascend-device-plugin
 // register.go and HAMi pkg/device/ascend/device.go (VNPUNodeSelectorAnnotation).
 const vnpuNodeSelectorAnnotation = "hami-vnpu-core"
 
@@ -65,7 +65,7 @@ type VNPUConfig struct {
 
 type Devices struct {
 	config VNPUConfig
-	// hamiVnpuCore is the global vnpus.hamiVnpuCore default for this chip. It is
+	// hamiVnpuCore is the global hami-core default for this chip. It is
 	// overridden per node by the "hami-vnpu-core" node annotation (see GetResource).
 	hamiVnpuCore     bool
 	nodeRegisterAnno string
@@ -77,7 +77,7 @@ func InitDevices(vnpus VNPUs) []*Devices {
 		commonWord := vnpu.CommonWord
 		dev := &Devices{
 			config:           vnpu,
-			hamiVnpuCore:     vnpus.HamiVnpuCore,
+			hamiVnpuCore:     vnpus.hamiCore(),
 			nodeRegisterAnno: fmt.Sprintf("hami.io/node-register-%s", commonWord),
 		}
 		sort.Slice(dev.config.Templates, func(i, j int) bool {
@@ -123,7 +123,7 @@ func (dev *Devices) GetResource(n *corev1.Node) map[string]int {
 	// hami-vnpu-core mode, mirroring the real ascend-device-plugin (which reports
 	// the 100-per-card core only when IsHamiVnpuCore) and the HAMi scheduler, which
 	// derives nodeSupportHamiCore as: the node "hami-vnpu-core" annotation if present,
-	// otherwise the global vnpus.hamiVnpuCore config. On a non-soft node the scheduler
+	// otherwise the global vnpus.hamiVnpuMode config. On a non-soft node the scheduler
 	// filters out any pod requesting -core (ModeNotFit), so registering it there would
 	// be a dead resource. core and memory must share resourceMap from the first call
 	// so that MockLister registers both plugins in a single shot.
