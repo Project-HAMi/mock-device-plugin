@@ -21,7 +21,7 @@ spec:
         effect: NoSchedule
       priorityClassName: system-node-critical
       containers:
-      - image: projecthami/mock-device-plugin:latest 
+      - image: projecthami/mock-device-plugin:latest
         name: hami-mock-dp-cntr
         env:
           - name: NODE_NAME
@@ -33,6 +33,12 @@ spec:
           - -logtostderr=true
           - -v=5
           - --device-config-file=/device-config.yaml
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 512Mi
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
