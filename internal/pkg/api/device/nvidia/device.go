@@ -156,7 +156,7 @@ func (dev *NvidiaGPUDevices) GetResource(n *corev1.Node) map[string]int {
 		return resourceMap
 	}
 	for _, val := range devs {
-		if !val.Health {
+		if !val.Health || !schedulable(val) {
 			continue
 		}
 		resourceMap[memoryResourceName] += int(val.Devmem)
@@ -177,6 +177,19 @@ func (dev *NvidiaGPUDevices) GetResource(n *corev1.Node) map[string]int {
 		resourceMap[memoryPercentageName],
 	)
 	return resourceMap
+}
+
+// schedulable is false for cards HAMi never gives to a pod: GPUs served
+// remotely, and MPS v3 GPUs registered without a compute strategy.
+func schedulable(d *device.DeviceInfo) bool {
+	switch d.Mode {
+	case "remote":
+		return false
+	case "mps-v3":
+		strategy := d.CustomInfo["mpsV3ComputeStrategy"]
+		return strategy == "namespace-cap" || strategy == "server-timeslice"
+	}
+	return true
 }
 
 // vendor returns the domain of the configured resource names.

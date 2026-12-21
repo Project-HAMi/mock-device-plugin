@@ -53,3 +53,17 @@ func TestGetResource_IgnoresScore(t *testing.T) {
 		}
 	}
 }
+
+func TestGetResource_SkipsCardsHAMiIgnores(t *testing.T) {
+	dev := InitNvidiaDevice(NvidiaConfig{ResourceCountName: "nvidia.com/gpu", ResourceMemoryName: "nvidia.com/gpumem"})
+	node := &corev1.Node{}
+	node.Annotations = map[string]string{RegisterAnnos: `[
+		{"id":"A","devmem":1,"health":true,"mode":"hami-core"},
+		{"id":"B","devmem":10,"health":true,"mode":"remote"},
+		{"id":"C","devmem":100,"health":true,"mode":"mps-v3"},
+		{"id":"D","devmem":1000,"health":true,"mode":"mps-v3","custominfo":{"mpsV3ComputeStrategy":"namespace-cap"}}]`}
+	node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("4")}
+	if got := dev.GetResource(node)["gpumem"]; got != 1001 {
+		t.Errorf("gpumem = %d, want 1001", got)
+	}
+}
