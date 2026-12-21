@@ -17,6 +17,7 @@ limitations under the License.
 package ascend
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"sort"
@@ -41,6 +42,9 @@ const ascendCardCorePercentage = 100
 // precedence over the global vnpus.hamiVnpuMode config). See ascend-device-plugin
 // register.go and HAMi pkg/device/ascend/device.go (VNPUNodeSelectorAnnotation).
 const vnpuNodeSelectorAnnotation = "hami-vnpu-core"
+
+// enpuNodeAnnotation is the same signal for ENPU mode.
+const enpuNodeAnnotation = "hami.io/enpu"
 
 type Template struct {
 	Name   string `yaml:"name"`
@@ -68,6 +72,7 @@ type Devices struct {
 	// hamiVnpuCore is the global hami-core default for this chip. It is
 	// overridden per node by the "hami-vnpu-core" node annotation (see GetResource).
 	hamiVnpuCore     bool
+	enpu             bool // same for ENPU mode and its node annotation
 	nodeRegisterAnno string
 }
 
@@ -78,6 +83,7 @@ func InitDevices(vnpus VNPUs) []*Devices {
 		dev := &Devices{
 			config:           vnpu,
 			hamiVnpuCore:     vnpus.hamiCore(),
+			enpu:             vnpus.enpu(),
 			nodeRegisterAnno: fmt.Sprintf("hami.io/node-register-%s", commonWord),
 		}
 		sort.Slice(dev.config.Templates, func(i, j int) bool {
@@ -113,25 +119,24 @@ func (dev *Devices) GetNodeDevices(n *corev1.Node) ([]*device.DeviceInfo, error)
 	return nodeDevices, nil
 }
 
+func nodeMode(n *corev1.Node, annotation string, global bool) bool {
+	if v, ok := n.Annotations[annotation]; ok {
+		return v == "true"
+	}
+	return global
+}
+
 func (dev *Devices) GetResource(n *corev1.Node) map[string]int {
 	resourceName := device.GetResourceName(dev.config.ResourceMemoryName)
 	resourceMap := map[string]int{
 		resourceName: 0,
 	}
-	// huawei.com/<chip>-core is the soft-partition (hami-vnpu-core) core resource:
-	// a percentage where a whole card is 100. Only report it when the node runs in
-	// hami-vnpu-core mode, mirroring the real ascend-device-plugin (which reports
-	// the 100-per-card core only when IsHamiVnpuCore) and the HAMi scheduler, which
-	// derives nodeSupportHamiCore as: the node "hami-vnpu-core" annotation if present,
-	// otherwise the global vnpus.hamiVnpuMode config. On a non-soft node the scheduler
-	// filters out any pod requesting -core (ModeNotFit), so registering it there would
-	// be a dead resource. core and memory must share resourceMap from the first call
-	// so that MockLister registers both plugins in a single shot.
-	nodeSupportHamiCore := dev.hamiVnpuCore
-	if v, ok := n.Annotations[vnpuNodeSelectorAnnotation]; ok {
-		nodeSupportHamiCore = v == "true"
-	}
-	hasCore := dev.config.ResourceCoreName != "" && nodeSupportHamiCore
+	// huawei.com/<chip>-core is a percentage where a whole card is 100. HAMi accepts it
+	// on nodes in hami-core or ENPU mode and filters out other nodes (ModeNotFit), so it is
+	// registered only there. A node annotation wins over the global mode. core and memory
+	// must share resourceMap from the first call so that MockLister registers both at once.
+	hasCore := dev.config.ResourceCoreName != "" &&
+		(nodeMode(n, vnpuNodeSelectorAnnotation, dev.hamiVnpuCore) || nodeMode(n, enpuNodeAnnotation, dev.enpu))
 	var coreResourceName string
 	if hasCore {
 		coreResourceName = device.GetResourceName(dev.config.ResourceCoreName)
@@ -173,7 +178,7 @@ func (dev *Devices) GetResource(n *corev1.Node) map[string]int {
 }
 
 func (dev *Devices) RunManager() {
-	lmock := mock.NewMockLister(device.GetVendorName(dev.config.ResourceMemoryName))
+	lmock := mock.NewMockLister(device.GetVendorName(cmp.Or(dev.config.ResourceMemoryName, dev.config.ResourceCoreName)))
 	go device.Register(lmock, dev)
 	mockmanager := dpm.NewManager(lmock)
 	klog.Infof("Running mocking dp: %s", dev.CommonWord())

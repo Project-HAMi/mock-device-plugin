@@ -49,6 +49,16 @@ func (v VNPUs) hamiCore() bool {
 	}
 }
 
+// enpu reports whether the global default is ENPU mode.
+func (v VNPUs) enpu() bool {
+	switch strings.ToLower(strings.TrimSpace(v.HamiVnpuMode)) {
+	case "enpu", "ubs-virt", "vcann-rt":
+		return true
+	default:
+		return false
+	}
+}
+
 // UnmarshalYAML implements dual-format parsing for the `vnpus` field:
 //  1. Prefer the new nested object: {hamiVnpuMode: string, configs: [...]}.
 //  2. Fall back to the legacy flat list: [VNPUConfig, ...].
