@@ -16,7 +16,8 @@ package mock
 import (
 	"sync"
 
-	"github.com/kubevirt/device-plugin-manager/pkg/dpm"
+	"github.com/HAMi/mock-device-plugin/internal/pkg/dpm"
+	dp "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
 
 // Lister serves as an interface between imlementation and Manager machinery. User passes
@@ -69,8 +70,8 @@ func (l *MockLister) Discover(pluginListCh chan dpm.PluginNameList) {
 
 // NewPlugin instantiates a plugin implementation. It is given the last name of the resource,
 // e.g. for resource name "color.example.com/red" that would be "red". It must return valid
-// implementation of a PluginInterface.
-func (l *MockLister) NewPlugin(resourceLastName string) dpm.PluginInterface {
+// implementation of a DevicePluginServer.
+func (l *MockLister) NewPlugin(resourceLastName string) dp.DevicePluginServer {
 	mockPlugin := MockPlugin{
 		ManagedResource: resourceLastName,
 	}
@@ -82,7 +83,6 @@ func (l *MockLister) NewPlugin(resourceLastName string) dpm.PluginInterface {
 }
 
 // SetResource updates the device counts and announces resource names not seen before.
-// Announced names stay in the list, because dpm stops every plugin missing from it.
 // A resource that is no longer reported drops to 0.
 func (l *MockLister) SetResource(resourceMap map[string]int) {
 	delete(resourceMap, "") // resource without a configured name
