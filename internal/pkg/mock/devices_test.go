@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
 	dp "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
 
@@ -40,7 +41,7 @@ func TestMockDevicesFitInKubeletMessage(t *testing.T) {
 			if len(devs) < tt.wantMin || len(devs) > tt.wantMax {
 				t.Errorf("got %d devices, want %d to %d", len(devs), tt.wantMin, tt.wantMax)
 			}
-			if size := (&dp.ListAndWatchResponse{Devices: devs}).Size(); size > 4<<20 {
+			if size := proto.Size(&dp.ListAndWatchResponse{Devices: devs}); size > 4<<20 {
 				t.Errorf("message is %d bytes, kubelet accepts %d", size, 4<<20)
 			}
 		})
