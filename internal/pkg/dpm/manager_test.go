@@ -23,6 +23,8 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -59,14 +61,18 @@ type fakeKubelet struct {
 	pluginapi.UnimplementedRegistrationServer
 	registered chan string
 	reject     *atomic.Int32 // registrations to refuse
+	known      *sync.Map     // sockets seen so far, refused like the kubelet does since 1.37
 }
 
 func (k fakeKubelet) Register(_ context.Context, r *pluginapi.RegisterRequest) (*pluginapi.Empty, error) {
 	if k.reject != nil && k.reject.Add(-1) >= 0 {
 		return nil, errors.New("refused")
 	}
-	if r.Version != pluginapi.Version || r.Endpoint != "example.com_mem" || r.Options == nil {
+	if r.Version != pluginapi.Version || !strings.HasPrefix(r.Endpoint, "example.com_mem-") || r.Options == nil {
 		return nil, fmt.Errorf("the kubelet refuses %v", r)
+	}
+	if _, known := k.known.LoadOrStore(r.Endpoint, true); known {
+		return nil, fmt.Errorf("device plugin already connected: %s", r.Endpoint)
 	}
 	k.registered <- r.ResourceName
 	return &pluginapi.Empty{}, nil
@@ -82,6 +88,16 @@ func (k fakeKubelet) serve(t *testing.T, dir string) *grpc.Server {
 	pluginapi.RegisterRegistrationServer(server, k)
 	go server.Serve(listener) //nolint:errcheck
 	return server
+}
+
+// socket returns the one plugin socket in dir.
+func socket(t *testing.T, dir string) string {
+	t.Helper()
+	found, err := filepath.Glob(filepath.Join(dir, "example.com_mem*"))
+	if err != nil || len(found) != 1 {
+		t.Fatalf("plugin sockets %v, %v", found, err)
+	}
+	return found[0]
 }
 
 func (k fakeKubelet) wait(t *testing.T) {
@@ -113,7 +129,7 @@ func TestManagerFollowsKubelet(t *testing.T) {
 	}()
 
 	time.Sleep(2 * checkInterval) // the plugin starts before the kubelet
-	kubelet := fakeKubelet{registered: make(chan string, 10)}
+	kubelet := fakeKubelet{registered: make(chan string, 10), known: &sync.Map{}}
 	server := kubelet.serve(t, dir)
 	kubelet.wait(t)
 
@@ -127,8 +143,8 @@ func TestManagerFollowsKubelet(t *testing.T) {
 	if m.plugins["mem"].server != nil {
 		t.Error("server still running after stop")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "example.com_mem")); !os.IsNotExist(err) {
-		t.Errorf("socket left behind: %v", err)
+	if left, _ := filepath.Glob(filepath.Join(dir, "example.com_mem*")); len(left) != 0 {
+		t.Errorf("socket left behind: %v", left)
 	}
 }
 
@@ -140,13 +156,9 @@ func startManager(t *testing.T, refuse int32) (string, fakeKubelet, <-chan struc
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	kubelet := fakeKubelet{registered: make(chan string, 10), reject: &atomic.Int32{}}
+	kubelet := fakeKubelet{registered: make(chan string, 10), reject: &atomic.Int32{}, known: &sync.Map{}}
 	kubelet.reject.Store(refuse)
 	t.Cleanup(kubelet.serve(t, dir).Stop)
-	// left behind by a killed instance
-	if err := os.WriteFile(filepath.Join(dir, "example.com_mem"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	m := NewManager(fakeLister{})
 	m.dir = dir
 	done := make(chan struct{})
@@ -161,7 +173,7 @@ func TestManagerRegistersAgainWhenDropped(t *testing.T) {
 	dir, kubelet, done := startManager(t, 2)
 	kubelet.wait(t) // after two refusals
 
-	conn, err := grpc.NewClient("unix://"+filepath.Join(dir, "example.com_mem"),
+	conn, err := grpc.NewClient("unix://"+socket(t, dir),
 		grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +191,7 @@ func TestManagerRegistersAgainWhenDropped(t *testing.T) {
 	cancel()
 	kubelet.wait(t) // stream closed
 
-	if err := os.Remove(filepath.Join(dir, "example.com_mem")); err != nil {
+	if err := os.Remove(socket(t, dir)); err != nil {
 		t.Fatal(err)
 	}
 	kubelet.wait(t) // socket removed
