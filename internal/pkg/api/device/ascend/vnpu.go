@@ -51,12 +51,7 @@ func (v VNPUs) hamiCore() bool {
 
 // enpu reports whether the global default is ENPU mode.
 func (v VNPUs) enpu() bool {
-	switch strings.ToLower(strings.TrimSpace(v.HamiVnpuMode)) {
-	case "enpu", "ubs-virt", "vcann-rt":
-		return true
-	default:
-		return false
-	}
+	return strings.ToLower(strings.TrimSpace(v.HamiVnpuMode)) == "enpu"
 }
 
 // UnmarshalYAML implements dual-format parsing for the `vnpus` field:
@@ -78,7 +73,6 @@ func (v *VNPUs) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	// 2) Fallback: legacy flat list of per-chip configs.
 	var list []VNPUConfig
 	if errOld := unmarshal(&list); errOld == nil {
-		v.HamiVnpuCore = false
 		v.Configs = list
 		klog.Warning("vnpus parsed as legacy flat-list format; consider upgrading the device-config to {hamiVnpuMode, configs: [...]}")
 		return nil

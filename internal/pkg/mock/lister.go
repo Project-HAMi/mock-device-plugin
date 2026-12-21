@@ -20,9 +20,7 @@ import (
 	dp "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
 
-// Lister serves as an interface between imlementation and Manager machinery. User passes
-// implementation of this interface to NewManager function. Manager will use it to obtain resource
-// namespace, monitor available resources and instantate a new plugin for them.
+// MockLister hands the resource names to the manager and the device counts to the plugins.
 type MockLister struct {
 	ResUpdateChan chan dpm.PluginNameList
 	Namespace     string

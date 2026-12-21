@@ -31,12 +31,6 @@ func TestGetResource(t *testing.T) {
 		ResourceMemoryName:           "nvidia.com/gpu-memory",
 		ResourceCoreName:             "nvidia.com/gpu-core",
 		ResourceMemoryPercentageName: "nvidia.com/gpu-memory-percentage",
-		ResourcePriority:             "nvidia.com/gpu-priority",
-		DefaultMemory:                0,
-		DefaultCores:                 0,
-		DefaultGPUNum:                1,
-		OverwriteEnv:                 true,
-		DisableCoreLimit:             false,
 	}
 
 	dev := InitNvidiaDevice(config)

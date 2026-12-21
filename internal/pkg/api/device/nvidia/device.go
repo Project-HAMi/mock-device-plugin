@@ -33,46 +33,15 @@ const (
 	NvidiaGPUDevice     = "NVIDIA"
 	NvidiaGPUCommonWord = "GPU"
 	Vendor              = "nvidia.com"
-	MigMode             = "mig"
 )
 
-type LibCudaLogLevel string
-type GPUCoreUtilizationPolicy string
-
+// NvidiaConfig is the part of the HAMi config the mock reads.
 type NvidiaConfig struct {
-	// These configs are shared and can be overwritten by Nodeconfig.
-	NodeDefaultConfig            `yaml:",inline"`
 	ResourceCountName            string `yaml:"resourceCountName"`
 	ResourceMemoryName           string `yaml:"resourceMemoryName"`
 	ResourceCoreName             string `yaml:"resourceCoreName"`
 	ResourceMemoryPercentageName string `yaml:"resourceMemoryPercentageName"`
-	ResourcePriority             string `yaml:"resourcePriorityName"`
-	OverwriteEnv                 bool   `yaml:"overwriteEnv"`
-	DefaultMemory                int32  `yaml:"defaultMemory"`
-	DefaultCores                 int32  `yaml:"defaultCores"`
-	DefaultGPUNum                int32  `yaml:"defaultGPUNum"`
 	MemoryFactor                 int32  `yaml:"memoryFactor"`
-	// TODO Whether these should be removed
-	DisableCoreLimit  bool                   `yaml:"disableCoreLimit"`
-	MigGeometriesList []AllowedMigGeometries `yaml:"knownMigGeometries"`
-	// GPUCorePolicy through webhook automatic injected to container env
-	GPUCorePolicy GPUCoreUtilizationPolicy `yaml:"gpuCorePolicy"`
-	// RuntimeClassName is the name of the runtime class to be added to pod.spec.runtimeClassName
-	RuntimeClassName string `yaml:"runtimeClassName"`
-}
-
-type AllowedMigGeometries struct {
-	Models     []string          `yaml:"models"`
-	Geometries []device.Geometry `yaml:"allowedGeometries"`
-}
-
-// These configs can be specified for each node by using Nodeconfig.
-type NodeDefaultConfig struct {
-	DeviceSplitCount    *uint    `yaml:"deviceSplitCount" json:"devicesplitcount"`
-	DeviceMemoryScaling *float64 `yaml:"deviceMemoryScaling" json:"devicememoryscaling"`
-	DeviceCoreScaling   *float64 `yaml:"deviceCoreScaling" json:"devicecorescaling"`
-	// LogLevel is LIBCUDA_LOG_LEVEL value
-	LogLevel *LibCudaLogLevel `yaml:"libCudaLogLevel" json:"libcudaloglevel"`
 }
 
 type NvidiaGPUDevices struct {
@@ -80,7 +49,7 @@ type NvidiaGPUDevices struct {
 }
 
 func InitNvidiaDevice(nvconfig NvidiaConfig) *NvidiaGPUDevices {
-	klog.InfoS("initializing nvidia device", "resourceName", nvconfig.ResourceCountName, "resourceMem", nvconfig.ResourceMemoryName, "DefaultGPUNum", nvconfig.DefaultGPUNum)
+	klog.InfoS("initializing nvidia device", "resourceName", nvconfig.ResourceCountName, "resourceMem", nvconfig.ResourceMemoryName)
 	return &NvidiaGPUDevices{
 		config: nvconfig,
 	}
@@ -108,30 +77,6 @@ func (dev *NvidiaGPUDevices) GetNodeDevices(n *corev1.Node) ([]*device.DeviceInf
 		klog.InfoS("no nvidia gpu device found", "node", n.Name, "device annotation", devEncoded)
 		return []*device.DeviceInfo{}, errors.New("no gpu found on node")
 	}
-	for idx := range nodedevices {
-		nodedevices[idx].DeviceVendor = dev.CommonWord()
-	}
-	for _, val := range nodedevices {
-		if val.Mode == MigMode {
-			val.MIGTemplate = make([]device.Geometry, 0)
-			for _, migTemplates := range dev.config.MigGeometriesList {
-				found := false
-				for _, migDevices := range migTemplates.Models {
-					if strings.Contains(val.Type, migDevices) {
-						found = true
-						break
-					}
-				}
-				if found {
-					val.MIGTemplate = append(val.MIGTemplate, migTemplates.Geometries...)
-					break
-				}
-			}
-		}
-	}
-
-	devDecoded := device.EncodeNodeDevices(nodedevices)
-	klog.V(5).InfoS("nodes device information", "node", n.Name, "nodedevices", devDecoded)
 	return nodedevices, nil
 }
 
