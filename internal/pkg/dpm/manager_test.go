@@ -138,6 +138,7 @@ func TestManagerFollowsKubelet(t *testing.T) {
 	defer server.Stop()
 	kubelet.wait(t)
 
+	time.Sleep(checkInterval / 2) // Register has returned
 	cancel()
 	<-done
 	if m.plugins["mem"].server != nil {
