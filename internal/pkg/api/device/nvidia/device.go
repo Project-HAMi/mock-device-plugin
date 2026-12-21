@@ -99,7 +99,7 @@ func (dev *NvidiaGPUDevices) GetResource(n *corev1.Node) map[string]int {
 		return resourceMap
 	}
 	for _, val := range devs {
-		if !val.Health || !schedulable(val) {
+		if !schedulable(val) {
 			continue
 		}
 		resourceMap[memoryResourceName] += int(val.Devmem)

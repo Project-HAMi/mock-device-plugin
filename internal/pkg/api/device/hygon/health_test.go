@@ -23,7 +23,9 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
-func TestGetResource_SkipsUnhealthyCards(t *testing.T) {
+// Pods on a failed card keep their units, so the kubelet needs the full amount
+// to admit pods for the other cards. HAMi itself skips the failed card.
+func TestGetResource_CountsUnhealthyCards(t *testing.T) {
 	dev := InitDCUDevice(HygonConfig{
 		ResourceCountName:  "hygon.com/hcunum",
 		ResourceMemoryName: "hygon.com/hcumem",
@@ -33,8 +35,8 @@ func TestGetResource_SkipsUnhealthyCards(t *testing.T) {
 	node.Annotations = map[string]string{RegisterAnnos: "A,2,1000,100,Z100L,0,true,0,hami-core:B,2,1000,100,Z100L,0,false,1,hami-core:"}
 	node.Status.Capacity = corev1.ResourceList{"hygon.com/hcunum": resource.MustParse("4")}
 	got := dev.GetResource(node)
-	if got["hcumem"] != 1000 || got["hcucores"] != 100 {
-		t.Errorf("got %v, want one card", got)
+	if got["hcumem"] != 2000 || got["hcucores"] != 200 {
+		t.Errorf("got %v, want two cards", got)
 	}
 }
 

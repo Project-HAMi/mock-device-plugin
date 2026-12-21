@@ -130,9 +130,6 @@ func (dev *Devices) GetResource(n *corev1.Node) map[string]int {
 		return resourceMap
 	}
 	for _, val := range devInfos {
-		if !val.Health {
-			continue
-		}
 		resourceMap[resourceName] += int(val.Devmem)
 		if hasCore {
 			resourceMap[coreResourceName] += max(ascendCardCorePercentage, int(val.Devcore))

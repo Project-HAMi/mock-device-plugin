@@ -27,7 +27,9 @@ import (
 	"k8s.io/klog/v2"
 )
 
-func TestGetResource_SkipsUnhealthyCards(t *testing.T) {
+// Pods on a failed card keep their units, so the kubelet needs the full amount
+// to admit pods for the other cards. HAMi itself skips the failed card.
+func TestGetResource_CountsUnhealthyCards(t *testing.T) {
 	dev := InitNvidiaDevice(NvidiaConfig{
 		ResourceCountName:            "nvidia.com/gpu",
 		ResourceMemoryName:           "nvidia.com/gpumem",
@@ -38,8 +40,8 @@ func TestGetResource_SkipsUnhealthyCards(t *testing.T) {
 	node.Annotations = map[string]string{RegisterAnnos: `[{"id":"A","devmem":1000,"devcore":100,"health":true},{"id":"B","devmem":1000,"devcore":100,"health":false}]`}
 	node.Status.Capacity = corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("10")}
 	got := dev.GetResource(node)
-	if got["gpumem"] != 1000 || got["gpucores"] != 100 || got["gpumem-percentage"] != 100 {
-		t.Errorf("got %v, want one card", got)
+	if got["gpumem"] != 2000 || got["gpucores"] != 200 || got["gpumem-percentage"] != 200 {
+		t.Errorf("got %v, want two cards", got)
 	}
 }
 
