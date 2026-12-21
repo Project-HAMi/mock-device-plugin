@@ -98,7 +98,7 @@ kubectl patch node <node> --subresource=status --type=json \
 kubectl annotate node <node> \
   'hami.io/node-register-Ascend910B4=[{"id":"MOCK-0","count":4,"devmem":32768,"devcore":20,"type":"Ascend910B4","health":true},{"id":"MOCK-1","index":1,"count":4,"devmem":32768,"devcore":20,"type":"Ascend910B4","health":true}]'
 # (1b) soft mode: mark the node as hami-vnpu-core so the -core resource is reported.
-# Either set vnpus.hamiVnpuCore: true globally in the ConfigMap, or annotate this node
+# Either set vnpus.hamiVnpuMode: hami-core globally in the ConfigMap, or annotate this node
 # (the node annotation overrides the global setting, same precedence as the real plugin):
 kubectl annotate node <node> hami-vnpu-core=true
 # verify
@@ -108,7 +108,7 @@ kubectl get node <node> -o json | jq '.status.allocatable|with_entries(select(.k
 
 The Ascend `-core` resource is **percentage-based**: each physical card contributes **100** (a whole card), independent of the annotation's `devcore`. HAMi caps a core request at 100 and, in `hami-vnpu-core` soft mode, treats a card's total core as 100.
 
-**When is `-core` reported?** Only on a node that runs in `hami-vnpu-core` (soft-partition) mode, mirroring the real ascend-device-plugin and the HAMi scheduler. Mode is decided by: the node's `hami-vnpu-core` annotation if present, otherwise the global `vnpus.hamiVnpuCore` in the ConfigMap (`true`/`false`, default `false`). On a hard/template node (`hami-vnpu-core` off) the HAMi scheduler filters out any pod that requests `-core` (`ModeNotFit`), so the mock does not register `-core` there. There is **no ascend-device-plugin** in a mock environment, so nothing writes the `hami-vnpu-core` node annotation automatically -- set it yourself (like the `node-register` annotation and the count resource).
+**When is `-core` reported?** Only on a node that runs in `hami-vnpu-core` (soft-partition) mode, mirroring the real ascend-device-plugin and the HAMi scheduler. Mode is decided by: the node's `hami-vnpu-core` annotation if present, otherwise the global `vnpus.hamiVnpuMode` in the ConfigMap (`hami-core` turns it on). Older configs with `vnpus.hamiVnpuCore: true` still work when `hamiVnpuMode` is empty. On a hard/template node (`hami-vnpu-core` off) the HAMi scheduler filters out any pod that requests `-core` (`ModeNotFit`), so the mock does not register `-core` there. There is **no ascend-device-plugin** in a mock environment, so nothing writes the `hami-vnpu-core` node annotation automatically -- set it yourself (like the `node-register` annotation and the count resource).
 
 ### Hygon
 
@@ -136,7 +136,7 @@ The Ascend `vnpus` config has two layouts and the plugin accepts **both**:
 ```yaml
 # New (HAMi >= v2.9.0): nested object
 vnpus:
-  hamiVnpuCore: true          # node runs in soft mode -> the -core resource is reported
+  hamiVnpuMode: hami-core     # node runs in soft mode -> the -core resource is reported
   configs:
     - chipName: 910B4
       resourceCoreName: huawei.com/Ascend910B4-core   # name of the -core resource
