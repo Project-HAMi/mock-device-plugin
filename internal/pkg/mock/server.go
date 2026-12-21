@@ -26,6 +26,10 @@ import (
 	kubeletdevicepluginv1beta1 "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
 
+// maxListSize is the default gRPC receive limit, which the kubelet does not raise.
+// A larger list breaks the stream and the resource drops to 0.
+const maxListSize = 4 << 20
+
 // Plugin is identical to DevicePluginServer interface of device plugin API.
 type MockPlugin struct {
 	ManagedResource string
@@ -72,25 +76,32 @@ func (p *MockPlugin) GetPreferredAllocation(context.Context, *kubeletdeviceplugi
 	return &kubeletdevicepluginv1beta1.PreferredAllocationResponse{}, nil
 }
 
+// mockDevices builds count devices, or as many as fit in one kubelet message.
+func mockDevices(resource string, count int) []*kubeletdevicepluginv1beta1.Device {
+	var devs []*kubeletdevicepluginv1beta1.Device
+	size := 0
+	for i := 0; i < count; i++ {
+		dev := &kubeletdevicepluginv1beta1.Device{
+			ID:     fmt.Sprintf("mock-devices-id-%d", i),
+			Health: kubeletdevicepluginv1beta1.Healthy,
+		}
+		size += dev.Size() + 2 // field tag and length
+		if size > maxListSize {
+			klog.Errorf("%s: only %d of %d devices fit in one kubelet message, raise memoryFactor", resource, i, count)
+			break
+		}
+		devs = append(devs, dev)
+	}
+	return devs
+}
+
 // ListAndWatch returns a stream of List of Devices
 // Whenever a Device state change or a Device disappears, ListAndWatch
 // returns the new list
 func (p *MockPlugin) ListAndWatch(e *kubeletdevicepluginv1beta1.Empty, s kubeletdevicepluginv1beta1.DevicePlugin_ListAndWatchServer) error {
 	for {
 		count := p.GetCount()
-		devs := make([]*kubeletdevicepluginv1beta1.Device, count)
-		i := 0
-		for {
-			if i >= count {
-				break
-			}
-			dev := &kubeletdevicepluginv1beta1.Device{
-				ID:     fmt.Sprintf("mock-devices-id-%d", i),
-				Health: kubeletdevicepluginv1beta1.Healthy,
-			}
-			devs[i] = dev
-			i++
-		}
+		devs := mockDevices(p.ManagedResource, count)
 		klog.Infoln("Device Registered", p.ManagedResource, count)
 		s.Send(&kubeletdevicepluginv1beta1.ListAndWatchResponse{Devices: devs})
 		time.Sleep(time.Second * 10)

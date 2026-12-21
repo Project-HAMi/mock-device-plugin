@@ -158,7 +158,7 @@ The new nested format is tried first; if that fails it falls back to the legacy 
 | Hygon      | `hygon.com/hcumem`, `hygon.com/hcucores` (when `resourceCoreName` is set) |
 | Ascend     | `huawei.com/Ascend{chip}-memory`, `huawei.com/Ascend{chip}-core` (when `resourceCoreName` is set **and** the node is in `hami-vnpu-core` mode) |
 
-**Note:** If the counted memory is too large (e.g. > 120GB) it may display as 0. Set `memoryFactor` in the `hami-scheduler-device` ConfigMap (default 1).
+**Note:** The mock registers one device per memory unit, and the kubelet accepts about 120000 of them per resource. Above that (e.g. 2 x 80 GB cards) the plugin logs an error and registers only what fits. Raise `memoryFactor` in the `hami-scheduler-device` ConfigMap (default 1) to register the full amount.
 
 ## Build
 
