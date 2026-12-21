@@ -1,0 +1,29 @@
+header:
+  schema-version: 2.0.0
+  last-updated: '2026-12-21'
+  last-reviewed: '2026-12-21'
+  url: https://github.com/Project-HAMi/mock-device-plugin/blob/master/SECURITY-INSIGHTS.yml
+  project-si-source: https://raw.githubusercontent.com/Project-HAMi/HAMi/master/SECURITY-INSIGHTS.yml
+
+repository:
+  url: https://github.com/Project-HAMi/mock-device-plugin
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  core-team:
+    - name: Li Mengxuan
+      affiliation: dynamia.ai
+      email: archlitchi@gmail.com
+      primary: true
+  documentation:
+    contributing-guide: https://github.com/Project-HAMi/mock-device-plugin/blob/master/CONTRIBUTING.md
+    security-policy: https://github.com/Project-HAMi/mock-device-plugin/blob/master/SECURITY.md
+  license:
+    url: https://github.com/Project-HAMi/mock-device-plugin/blob/master/LICENSE
+    expression: Apache-2.0
+  security:
+    assessments:
+      self:
+        comment: |
+          Dependencies are updated through Dependabot. The plugin only talks
+          to the kubelet socket and reads its own node object.
