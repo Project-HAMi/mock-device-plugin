@@ -69,7 +69,7 @@ kubectl annotate node <node> hami-vnpu-core=true \
 
 Result: `huawei.com/Ascend910B4-memory=65536`, `huawei.com/Ascend910B4-core=200`.
 
-The `-core` resource needs soft mode and counts 100 per card. Turn it on per node with `hami-vnpu-core=true` as above, or for all nodes with `vnpus.hamiVnpuMode: hami-core` in the ConfigMap. The node annotation wins.
+The `-core` resource needs `hami-core` or `enpu` mode and counts 100 per card. Turn it on per node with `hami-vnpu-core=true` as above (or `hami.io/enpu=true`), or for all nodes with `vnpus.hamiVnpuMode` in the ConfigMap. The node annotation wins.
 
 ### Hygon
 

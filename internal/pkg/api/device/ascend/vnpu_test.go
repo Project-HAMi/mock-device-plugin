@@ -131,7 +131,8 @@ func TestVNPUs_GlobalModeControlsCore(t *testing.T) {
 		{"hami-core", `hamiVnpuMode: "hami-core"`, true},
 		{"hamiCore alias", `hamiVnpuMode: "hamiCore"`, true},
 		{"template", `hamiVnpuMode: "template"`, false},
-		{"enpu", `hamiVnpuMode: "enpu"`, false},
+		{"enpu", `hamiVnpuMode: "enpu"`, true},
+		{"enpu alias", `hamiVnpuMode: "vcann-rt"`, true},
 		{"mode wins over hamiVnpuCore", "hamiVnpuMode: template\n  hamiVnpuCore: true", false},
 		{"empty mode uses hamiVnpuCore", "hamiVnpuMode: \"\"\n  hamiVnpuCore: true", true},
 		{"hamiVnpuCore only", "hamiVnpuCore: true", true},
@@ -160,5 +161,22 @@ vnpus:
 				t.Errorf("core = %d, want 200", got)
 			}
 		})
+	}
+}
+
+func TestENPUNodeAnnotationWins(t *testing.T) {
+	for _, tt := range []struct {
+		mode, anno string
+		want       bool
+	}{{"template", "true", true}, {"enpu", "false", false}} {
+		dev := InitDevices(VNPUs{HamiVnpuMode: tt.mode, Configs: []VNPUConfig{{
+			CommonWord: "Ascend910B4", ResourceName: "huawei.com/Ascend910B4",
+			ResourceMemoryName: "huawei.com/Ascend910B4-memory", ResourceCoreName: "huawei.com/Ascend910B4-core",
+		}}})[0]
+		node := newAscendNode("Ascend910B4", "huawei.com/Ascend910B4", cards(1, 32768, 20), "8")
+		node.Annotations["hami.io/enpu"] = tt.anno
+		if _, ok := dev.GetResource(node)["Ascend910B4-core"]; ok != tt.want {
+			t.Errorf("mode %s, annotation %s: core registered = %v, want %v", tt.mode, tt.anno, ok, tt.want)
+		}
 	}
 }
