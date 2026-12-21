@@ -101,3 +101,15 @@ func Test_DecodeNodeDevices(t *testing.T) {
 		})
 	}
 }
+
+func Test_UnMarshalNodeDevices_Malformed(t *testing.T) {
+	got, err := UnMarshalNodeDevices(`[null,{"id":"a","devmem":1000}]`)
+	assert.NilError(t, err)
+	assert.Equal(t, len(got), 1)
+	assert.Equal(t, got[0].ID, "a")
+
+	for _, anno := range []string{`[{"id":"a","devmem":-1}]`, `[{"id":"a","devcore":-1}]`} {
+		_, err := UnMarshalNodeDevices(anno)
+		assert.ErrorContains(t, err, "negative")
+	}
+}

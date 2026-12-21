@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -145,8 +146,20 @@ func GetVendorName(name string) string {
 
 func UnMarshalNodeDevices(str string) ([]*DeviceInfo, error) {
 	var dlist []*DeviceInfo
-	err := json.Unmarshal([]byte(str), &dlist)
-	return dlist, err
+	if err := json.Unmarshal([]byte(str), &dlist); err != nil {
+		return nil, err
+	}
+	devices := make([]*DeviceInfo, 0, len(dlist))
+	for _, dev := range dlist {
+		if dev == nil {
+			continue
+		}
+		if dev.Devmem < 0 || dev.Devcore < 0 {
+			return nil, fmt.Errorf("device %q has negative devmem or devcore", dev.ID)
+		}
+		devices = append(devices, dev)
+	}
+	return devices, nil
 }
 
 func DecodeNodeDevices(str string) ([]*DeviceInfo, error) {
