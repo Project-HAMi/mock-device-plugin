@@ -4,8 +4,9 @@ FROM golang:1.27.5-bookworm AS gobuild
 #   docker build --build-arg GOPROXY=https://goproxy.cn,direct .
 ARG GOPROXY=https://proxy.golang.org,direct
 ENV GOPROXY=${GOPROXY}
+ARG VERSION=unknown
 ADD . /device-plugin
-RUN cd /device-plugin && go build -o ./k8s-device-plugin cmd/k8s-device-plugin/main.go
+RUN cd /device-plugin && go build -ldflags "-X main.gitDescribe=${VERSION}" -o ./k8s-device-plugin cmd/k8s-device-plugin/main.go
 
 FROM ubuntu:24.04
 WORKDIR /root/

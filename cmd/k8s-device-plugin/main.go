@@ -46,6 +46,7 @@ func main() {
 	config.GlobalFlagSet()
 	flag.Parse()
 	syncKlogFlags(flag.CommandLine)
+	klog.Infof("Starting mock device plugin %s", gitDescribe)
 	config.InitDevices()
 	if err := device.RunManagers(); err != nil {
 		klog.Fatalf("Failed to run device managers: %v", err)

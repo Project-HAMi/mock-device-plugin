@@ -22,7 +22,7 @@ DOCKER      ?= docker
 # Optional Go module proxy passed into the image build. Set it for faster builds
 # behind a slow network, e.g. `make docker-build GOPROXY=https://goproxy.cn,direct`.
 GOPROXY     ?=
-DOCKER_BUILD_ARGS :=
+DOCKER_BUILD_ARGS := --build-arg VERSION=$(GIT_DESCRIBE)
 ifneq ($(GOPROXY),)
 DOCKER_BUILD_ARGS += --build-arg GOPROXY=$(GOPROXY)
 endif
