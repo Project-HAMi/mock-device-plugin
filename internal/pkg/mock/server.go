@@ -90,7 +90,7 @@ func (p *MockPlugin) ListAndWatch(e *kubeletdevicepluginv1beta1.Empty, s kubelet
 	for {
 		if count := p.GetCount(); count != last {
 			devs := mockDevices(p.ManagedResource, count)
-			klog.Infoln("Device Registered", p.ManagedResource, count)
+			klog.Infoln("Device Registered", p.ManagedResource, len(devs))
 			if err := s.Send(&kubeletdevicepluginv1beta1.ListAndWatchResponse{Devices: devs}); err != nil {
 				return err
 			}

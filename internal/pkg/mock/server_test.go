@@ -17,12 +17,15 @@ limitations under the License.
 package mock
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
+	"k8s.io/klog/v2"
 	dp "k8s.io/kubelet/pkg/apis/deviceplugin/v1beta1"
 )
 
@@ -74,5 +77,23 @@ func TestListAndWatchEndsOnDisconnect(t *testing.T) {
 				t.Fatal("watch handler still running")
 			}
 		})
+	}
+}
+
+func TestListAndWatchLogsTheSentCount(t *testing.T) {
+	var out bytes.Buffer
+	klog.LogToStderr(false)
+	klog.SetOutput(&out)
+	defer func() {
+		klog.SetOutput(io.Discard)
+		klog.LogToStderr(true)
+	}()
+	p := &MockPlugin{ManagedResource: "mem"}
+	p.SetCount(200000)
+	stream := &watchStream{ctx: context.Background(), sent: make(chan struct{}, 1), sendErr: io.ErrClosedPipe}
+	_ = p.ListAndWatch(&dp.Empty{}, stream)
+	klog.Flush()
+	if strings.Contains(out.String(), "Device Registered mem 200000") || !strings.Contains(out.String(), "Device Registered mem 12") {
+		t.Errorf("log does not show what was sent: %q", out.String())
 	}
 }
