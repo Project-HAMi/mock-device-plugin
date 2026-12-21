@@ -96,13 +96,30 @@ If your ConfigMap has `resourcePrefix: dcu`, or no `resourcePrefix` and `dcu` na
 kubectl get node <node> -o jsonpath='{.status.allocatable}'
 ```
 
+## Run pods with HAMi
+
+On nodes with only fake cards, install HAMi with these values:
+
+```bash
+helm install hami hami-charts/hami -n kube-system \
+  --set scheduler.nodeLockExpire=2s \
+  --set devices.ascend.enabled=true
+```
+
+- HAMi locks a node until the vendor's device plugin has served the pod. The mock does not touch that lock, so with the default of 5 minutes only one pod starts every 5 minutes. Keep the default on nodes with real cards.
+- Without `devices.ascend.enabled=true` HAMi ignores Ascend pods and the default scheduler places them without looking at the cards.
+- HAMi reads `hami-vnpu-core` once. After changing it on a node, restart the scheduler: `kubectl -n kube-system rollout restart deployment hami-scheduler`
+- A pod that lands on the node while the plugin restarts fails with `UnexpectedAdmissionError`. Create it again.
+
 ## Good to know
 
 - Each entry in the annotation is one card. `devmem` is in MB and is summed over all cards, and so is `devcore` for NVIDIA and Hygon.
 - Cards without `health: true` are not counted.
 - The count resource only has to be above 0. It does not change memory or cores.
-- The kubelet accepts about 120000 units per resource. With more, for example 2 x 80 GB cards, the plugin logs an error and registers what fits. Raise `memoryFactor` in the ConfigMap to get the full amount.
-- After a ConfigMap change, restart the plugin: `kubectl -n kube-system rollout restart daemonset hami-mock-device-plugin-daemonset`
+- The kubelet accepts about 120000 units per resource. With more, for example 2 x 80 GB cards, the plugin logs an error and registers what fits. Raise `memoryFactor` in the ConfigMap to get the full amount, otherwise HAMi places pods the kubelet then rejects.
+- With `memoryFactor: 10` pods ask for memory in units of 10 MB.
+- On Kubernetes 1.36 and newer the kubelet can hang for minutes when a big resource comes back while pods use it. `memoryFactor: 10` avoids that.
+- After a ConfigMap change, restart the plugin and HAMi: `kubectl -n kube-system rollout restart daemonset/hami-mock-device-plugin-daemonset deployment/hami-scheduler`
 
 ## If nothing shows up
 
